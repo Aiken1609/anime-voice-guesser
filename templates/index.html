@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anime Voice Guesser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=Figtree:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+<script src="{{ url_for('static', filename='i18n.js') }}"></script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+<script src="{{ url_for('static', filename='va-card.js') }}" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav aria-label="Main">
+  <div class="logo">Anime Voice Guesser</div>
+  <div class="nav-links" id="navLinks">
+    <a href="#modes" data-open-modes data-i18n="navModes">Mode</a>
+    <a href="#board" data-i18n="navBoard">Papan Peringkat</a>
+    <a href="{{ url_for('contribute.form') }}" data-i18n="navContribute">Kontribusi</a>
+  </div>
+  <div class="nav-end">
+    {% include "_theme_toggle.html" %}
+    {% include "_language_switcher.html" %}
+    {% include "_account.html" %}
+    <button type="button" class="icon-btn nav-toggle" id="navToggle" aria-controls="navLinks" aria-expanded="false" data-i18n-aria-label="navMenu" aria-label="Menu">
+      <svg class="nav-toggle-open" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="nav-toggle-close" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<main id="main">
+<header class="hero">
+  <div class="hero-skyline" aria-hidden="true"></div>
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <h1 data-i18n-html="heroTitleHtml">Di balik suara itu,<br><span class="accent-text">ada orang sungguhan.</span></h1>
+      <p class="hero-sub" data-i18n="heroSub">Game tebak suara untuk orang-orang di balik karakter favoritmu.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#modes" data-open-modes data-i18n="heroCta">Mulai main</a>
+      </div>
+    </div>
+
+    <div class="hero-visual">
+      <div class="reveal-card showcase" id="heroCard" role="region" aria-roledescription="carousel" aria-labelledby="showcaseTitle">
+
+        <div class="panel-head">
+          {# Urutan: posisi slide, judul, lalu pilihan versi suara (judul "Voice actor" sudah menjelaskan isinya) #}
+          <div class="showcase-title">
+            <span class="showcase-count" id="heroCount" aria-live="polite">1 / {{ showcase|length }}</span>
+            <span id="showcaseTitle" data-i18n="showcaseTitle">Voice actor</span>
+            <select class="guess-input showcase-lang" id="heroLang" aria-controls="heroTrack" data-i18n-aria-label="showcaseLangLabel" aria-label="Versi suara">
+              <option value="{{ original }}" selected>{{ original }}</option>
+              {% for lang, ready in dub_options %}<option value="{{ lang }}"{% if not ready %} disabled data-empty{% endif %}>{{ lang }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="showcase-controls">
+            <button type="button" class="icon-btn" id="heroSoundToggle" data-i18n-aria-label="soundOn" aria-label="Turn sound on" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+            <button type="button" class="icon-btn" id="heroPrev" data-i18n-aria-label="prevVa" aria-label="Previous voice actor" aria-controls="heroTrack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+            <button type="button" class="icon-btn" id="heroNext" data-i18n-aria-label="nextVa" aria-label="Next voice actor" aria-controls="heroTrack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6l6 6-6 6"/></svg></button>
+          </div>
+        </div>
+
+        <p class="showcase-lang-note" id="heroLangNote" role="status" hidden></p>
+
+        <div class="hero-carousel" id="heroCarousel">
+          <div class="hero-carousel-track" id="heroTrack">
+            {% for va in showcase %}
+            {% set role = va.roles[0] if va.roles else none %}
+            <div class="hero-slide" data-index="{{ loop.index0 }}" role="group" aria-roledescription="slide" aria-label="{{ loop.index }} / {{ showcase|length }}">
+              <div class="scene-frame">
+                {% if role and role.sceneType != 'none' %}
+                  <div class="scene-poster"><div class="scene-poster-play"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg></div></div>
+                {% else %}
+                  <div class="scene-placeholder">
+                    <strong data-i18n="sceneMissing">Belum ada scene untuk karakter ini</strong>
+                    <span data-i18n="sceneMissingHint">Punya cuplikannya? Kirim lewat halaman Kontribusi.</span>
+                  </div>
+                {% endif %}
+                <div class="scene-frame-catcher"></div>
+              </div>
+              {% if role %}
+              <div class="scene-caption"><span class="cap-char">{{ role.character }}</span><span>{{ role.anime }}</span></div>
+              {% endif %}
+
+              <div class="reveal-top hero-reveal-top">
+                {% set card_roles = [] %}{% for r in va.roles[:3] %}{% set _ = card_roles.append([r.character, r.anime]) %}{% endfor %}
+                <span class="va-hover" tabindex="0" data-va-card data-va-name="{{ va.actor }}" data-va-jp="{{ va.jp or '' }}" data-va-image="{{ va.image or '' }}" data-va-initials="{{ va.initials }}" data-va-lang="Japanese" data-va-roles='{{ card_roles|tojson }}'>
+                {% if va.image %}
+                  <img class="reveal-avatar reveal-avatar-img" src="{{ va.image }}" alt="{{ va.actor }}" width="56" height="56" loading="lazy">
+                {% else %}
+                  <div class="reveal-avatar" aria-hidden="true">{{ va.initials }}</div>
+                {% endif %}
+                </span>
+                <div class="va-text">
+                  {# Ada link blog pribadi: nama jadi link (animasi garis bawah saat hover) #}
+                  <h4>{% if va.blog and va.blog.startswith('https://') %}<a class="va-name-link" href="{{ va.blog }}" target="_blank" rel="noopener noreferrer">{{ va.actor }}<span class="sr-only" data-i18n="vaBlogLink">, blog pribadi (tab baru)</span></a>{% else %}{{ va.actor }}{% endif %}</h4>
+                  {% if va.jp %}<div class="jp">{{ va.jp }}</div>{% endif %}
+                </div>
+              </div>
+
+              <p class="roles-title" data-i18n="rolesTitle">Karakter yang dia suarakan</p>
+              <div class="role-picker">
+                {% for r in va.roles %}
+                <button type="button" class="role-btn" data-role="{{ loop.index0 }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+                  <span class="char">{{ r.character }}</span><span class="role-anime">{{ r.anime }}</span>
+                  {% if r.sceneType != 'none' %}<svg class="role-has-scene" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>{% endif %}
+                </button>
+                {% endfor %}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="hero-slide-dots" id="heroDots" aria-hidden="true"></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="divider" id="divider1" aria-hidden="true"></div>
+
+<section class="section how" aria-labelledby="howHeading">
+  <div class="how-head">
+    <h2 id="howHeading" data-i18n="howHeading">Cara main</h2>
+    <a class="btn" href="#modes" data-open-modes data-i18n="heroCta">Mulai main</a>
+  </div>
+  <ol class="how-steps">
+    <li>
+      <span class="how-num" aria-hidden="true">01</span>
+      <h3 data-i18n="howStep1Title">Pilih yang mau ditebak</h3>
+      <p data-i18n="howStep1Text">Karakter dari voice line-nya, atau voice actor di balik suaranya.</p>
+    </li>
+    <li>
+      <span class="how-num" aria-hidden="true">02</span>
+      <h3 data-i18n="howStep2Title">Pilih ritme</h3>
+      <p data-i18n="howStep2Text">Infinity jalan terus sampai 5 kali salah. Klasik selesai dalam 10 ronde.</p>
+    </li>
+    <li>
+      <span class="how-num" aria-hidden="true">03</span>
+      <h3 data-i18n="howStep3Title">Dengarkan</h3>
+      <p data-i18n="howStep3Text">Tekan play. Masih ragu? Buka potongan lebih panjang atau sampel lain, tapi poinmu turun dari 1.0× sampai 0.6×.</p>
+    </li>
+    <li>
+      <span class="how-num" aria-hidden="true">04</span>
+      <h3 data-i18n="howStep4Title">Jawab</h3>
+      <p data-i18n="howStep4Text">Ketik nama, pilih dari daftar, kirim. Lalu tonton scene-nya dan kenali pengisi suaranya.</p>
+    </li>
+  </ol>
+</section>
+
+<section class="section" aria-labelledby="whyHeading">
+  <div class="section-grid">
+    <div class="section-lead">
+      <h2 id="whyHeading" data-i18n="heroEyebrow">Kenapa website ini ada</h2>
+      <p data-i18n="heroContext">Di tengah makin banyaknya suara buatan AI di dunia anime, kami percaya penampilan seorang aktor pengisi suara layak dikenali, bukan cuma didengar lewat karakternya. Tiap kali kamu berhasil menebak, kamu juga sedang belajar mengenal orangnya.</p>
+    </div>
+    <div class="section-body">
+      <ul class="levels">
+        <li><span class="level-name" data-i18n="heroStripModes">Mode permainan</span><span class="level-figure">2</span></li>
+        <li><span class="level-name" data-i18n="heroStripSamples">Sampel per soal</span><span class="level-figure">5</span></li>
+        <li><span class="level-name" data-i18n="heroStripSources">Sumber data anime</span><span class="level-figure">1</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<dialog id="modes" class="modes-dialog" aria-labelledby="modesHeading">
+  <button type="button" class="icon-btn modes-close" data-close-modes data-i18n-aria-label="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+
+  <!-- Langkah 1: mau nebak apa -->
+  <div class="modes-step" data-step="type">
+    <div class="section-head">
+      <p class="step-note"><span><span data-i18n="stepLabel">Langkah</span> 1</span></p>
+      <h2 id="modesHeading" data-i18n="typeHeading">Mau menebak apa?</h2>
+      <p data-i18n="typeSub">Tebak karakter dari voice line-nya, atau tantang dirimu mengenali pengisi suaranya.</p>
+    </div>
+    <div class="mode-select">
+      <div class="mode-option infinity">
+        <h3 data-i18n="typeCharacterTitle">Tebak karakter</h3>
+        <p data-i18n="typeCharacterDesc">Dengarkan sebuah voice line, lalu tebak karakter anime mana yang mengucapkannya. Setelah menjawab, kamu akan lihat scene-nya dan siapa pengisi suaranya.</p>
+        <button type="button" class="btn mode-btn" data-pick-type="character" data-i18n="typeCharacterBtn">Tebak karakter</button>
+      </div>
+      <div class="mode-option classic">
+        <h3 data-i18n="typeActorTitle">Tebak voice actor</h3>
+        <p data-i18n="typeActorDesc">Dengarkan suaranya, lalu tebak siapa voice actor/actress di baliknya. Lebih menantang, untuk telinga yang sudah terlatih.</p>
+        <button type="button" class="btn mode-btn" data-pick-type="actor" data-i18n="typeActorBtn">Tebak voice actor</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Langkah 2 (tebak VA saja): suara original atau dub negara mana.
+       Semua bahasa MyAnimeList selalu tampil; yang belum punya voice line tidak bisa dipilih. -->
+  {% set ready_dubs = dub_options|selectattr(1)|map(attribute=0)|list %}
+  <div class="modes-step" data-step="voice" hidden>
+    <button type="button" class="btn btn-sm modes-back" data-back-step="type"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></svg><span data-i18n="backStep">Kembali</span></button>
+    <div class="section-head">
+      <p class="step-note"><span><span data-i18n="stepLabel">Langkah</span> 2</span><span class="picked" data-picked></span></p>
+      <h2 data-i18n="voiceStepHeading">Suara original atau dub?</h2>
+      <p data-i18n="voiceStepSub">Voice actor yang kamu tebak tergantung versi yang kamu dengar.</p>
+    </div>
+    <div class="mode-select">
+      <div class="mode-option infinity">
+        <h3 data-i18n="voiceOriginalTitle">Original</h3>
+        <p data-i18n="voiceOriginalDesc">Pengisi suara Jepang, seperti saat anime-nya tayang.</p>
+        <button type="button" class="btn mode-btn" data-pick-voice="original" data-i18n="voiceOriginalBtn">Main versi original</button>
+      </div>
+      <div class="mode-option classic">
+        <h3 data-i18n="voiceDubTitle">Dub</h3>
+        <p data-i18n="voiceDubDesc">Voice actor dari versi dub negara lain. Pilih bahasanya dulu.</p>
+        <label class="field dub-field">
+          <span data-i18n="voiceDubSelect">Bahasa dub</span>
+          <select class="guess-input" id="dubSelect">
+            {% for lang, ready in dub_options %}<option value="{{ lang }}"{% if not ready %} disabled data-empty{% elif lang == ready_dubs[0] %} selected{% endif %}>{{ lang }}</option>{% endfor %}
+          </select>
+        </label>
+        {% if not ready_dubs %}<p class="dub-note" data-i18n="voiceDubNone">Belum ada voice line dub. Kirim lewat halaman Kontribusi.</p>{% endif %}
+        <button type="button" class="btn mode-btn" data-pick-voice="dub" data-i18n="voiceDubBtn"{% if not ready_dubs %} disabled{% endif %}>Main versi dub ini</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Langkah terakhir: pilih ritme -->
+  <div class="modes-step" data-step="pace" hidden>
+    <button type="button" class="btn btn-sm modes-back" data-back-step="type"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></svg><span data-i18n="backStep">Kembali</span></button>
+    <div class="section-head">
+      <p class="step-note"><span><span data-i18n="stepLabel">Langkah</span> <span id="paceStepNo">2</span></span><span class="picked" data-picked></span></p>
+      <h2 data-i18n="modesHeading">Pilih ritme mainmu</h2>
+      <p data-i18n="modesSub">Kejar skor tertinggi tanpa batas, atau selesaikan tantangan singkat dengan hasil yang bisa kamu pamerkan.</p>
+    </div>
+    <div class="mode-select">
+      <div class="mode-option infinity">
+        <h3 data-i18n="modeInfinityTitle">Mode Infinity</h3>
+        <p data-i18n="modeInfinityDesc">Terus menebak selama kamu benar. Permainan berakhir kalau kamu salah tebak 5 kali, atau kamu berhenti kapan saja. Skormu naik ke papan peringkat berdasarkan streak tertinggi.</p>
+        <a class="btn mode-btn" data-mode="infinity" href="{{ url_for('pages.guesser', mode='infinity') }}" data-i18n="modeInfinityBtn">Main Mode Infinity</a>
+      </div>
+      <div class="mode-option classic">
+        <h3 data-i18n="modeClassicTitle">Mode Klasik</h3>
+        <p data-i18n="modeClassicDesc">10 ronde tetap, cocok untuk sesi singkat. Di akhir permainan kamu akan lihat akurasi jawaban dan kecepatan pengenalanmu.</p>
+        <a class="btn mode-btn" data-mode="classic" href="{{ url_for('pages.guesser', mode='classic') }}" data-i18n="modeClassicBtn">Main Mode Klasik</a>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<section id="board" class="section" aria-labelledby="boardHeading">
+  <div class="section-grid">
+    <div class="section-lead board-lead">
+      <h2 id="boardHeading" data-i18n="boardHeading">Siapa yang telinganya paling tajam?</h2>
+      <p class="caption" data-i18n="boardEyebrow">Skor mode Infinity</p>
+      <div class="board-tabs" role="tablist">
+        {% for type, key in [('actor', 'typeActorShort'), ('character', 'typeCharacterShort')] %}
+        <button type="button" role="tab" class="board-tab" data-board-tab="{{ type }}" aria-selected="{{ 'true' if loop.first else 'false' }}" data-i18n="{{ key }}">{{ type }}</button>
+        {% endfor %}
+      </div>
+      <!-- Board tebak VA dipisah per bahasa suara (default Jepang) -->
+      <label class="board-lang" id="boardLangWrap">
+        <span data-i18n="boardLangLabel">Bahasa suara</span>
+        <select class="guess-input" id="boardLang">
+          {% for lang in board_languages %}<option value="{{ lang }}"{% if lang == original %} selected{% endif %}>{{ lang }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="section-body">
+      {% for type in ['actor', 'character'] %}
+      <div class="board" data-board="{{ type }}" {% if not loop.first %}hidden{% endif %} aria-live="polite">
+        <div class="board-head">
+          <span data-i18n="boardColRank">#</span><span data-i18n="boardColPlayer">Pemain</span><span data-i18n="boardColStreak">Streak</span><span data-i18n="boardColScore">Skor</span>
+        </div>
+        {% for row in leaderboards[type] %}
+        <div class="board-row">
+          <span class="rank">{{ "%02d"|format(loop.index) }}</span>
+          <span class="player"><span class="avatar" aria-hidden="true">{{ row.player[:2]|upper }}</span>{{ row.player }}</span>
+          <span class="streak">{{ row.streak }}</span>
+          <span class="score">{{ "{:,}".format(row.score) }}</span>
+        </div>
+        {% else %}
+        <div class="board-empty" data-i18n="boardEmpty">Belum ada skor. Jadilah yang pertama!</div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+</main>
+
+{% with compact=False %}{% include "_footer.html" %}{% endwith %}
+
+<script>
+  // ---------- Menu nav untuk layar kecil ----------
+  (function () {
+    const nav = document.querySelector('nav');
+    const toggle = document.getElementById('navToggle');
+    const links = document.getElementById('navLinks');
+    const wide = window.matchMedia('(min-width: 60.0625rem)');
+    function setOpen(open) {
+      nav.classList.toggle('nav-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+    }
+    toggle.addEventListener('click', () => setOpen(!nav.classList.contains('nav-open')));
+    links.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && nav.classList.contains('nav-open')) { setOpen(false); toggle.focus(); }
+    });
+    document.addEventListener('click', (e) => { if (!nav.contains(e.target)) setOpen(false); });
+    wide.addEventListener('change', () => setOpen(false));
+  })();
+
+  // ---------- Modal pilih mode (2 langkah: jenis tebakan -> ritme) ----------
+  (function () {
+    const GUESSER_URL = {{ url_for('pages.guesser')|tojson }};
+    const TYPE_LABEL_KEY = { character: 'typeCharacterShort', actor: 'typeActorShort' };
+    const dialog = document.getElementById('modes');
+    const steps = dialog.querySelectorAll('[data-step]');
+    const hasVoiceStep = !!dialog.querySelector('[data-step="voice"]');
+    const paceBack = dialog.querySelector('[data-step="pace"] [data-back-step]');
+    let pickedType = null;
+    let pickedDub = null;   // null = original (Jepang)
+
+    function showStep(name) {
+      steps.forEach((el) => { el.hidden = el.dataset.step !== name; });
+    }
+    function renderTypeLabel() {
+      if (!pickedType) return;
+      let text = t(TYPE_LABEL_KEY[pickedType]);
+      if (pickedType === 'actor' && hasVoiceStep) text += ', ' + (pickedDub ? `${pickedDub} ${t('voiceDub')}` : t('voiceOriginal'));
+      dialog.querySelectorAll('[data-picked]').forEach((el) => { el.textContent = text; });
+    }
+    function showPace() {
+      const lang = pickedDub ? `&lang=${encodeURIComponent(pickedDub)}` : '';
+      dialog.querySelectorAll('[data-mode]').forEach((a) => {
+        a.href = `${GUESSER_URL}?type=${pickedType}&mode=${a.dataset.mode}${lang}`;
+      });
+      const viaVoice = pickedType === 'actor' && hasVoiceStep;
+      document.getElementById('paceStepNo').textContent = viaVoice ? '3' : '2';
+      paceBack.dataset.backStep = viaVoice ? 'voice' : 'type';
+      renderTypeLabel();
+      showStep('pace');
+    }
+    function pickType(type) {
+      pickedType = type;
+      pickedDub = null;
+      if (type === 'actor' && hasVoiceStep) { renderTypeLabel(); showStep('voice'); }
+      else showPace();
+    }
+    dialog.querySelectorAll('[data-pick-voice]').forEach((btn) => btn.addEventListener('click', () => {
+      pickedDub = btn.dataset.pickVoice === 'dub' ? document.getElementById('dubSelect').value : null;
+      showPace();
+    }));
+
+    document.querySelectorAll('[data-open-modes]').forEach((el) =>
+      el.addEventListener('click', (e) => { e.preventDefault(); showStep('type'); dialog.showModal(); }));
+    dialog.querySelectorAll('[data-pick-type]').forEach((btn) =>
+      btn.addEventListener('click', () => pickType(btn.dataset.pickType)));
+    dialog.querySelectorAll('[data-back-step]').forEach((btn) =>
+      btn.addEventListener('click', () => { if (btn.dataset.backStep === 'type') pickedDub = null; showStep(btn.dataset.backStep); }));
+    dialog.querySelector('[data-close-modes]').addEventListener('click', () => dialog.close());
+    // klik di area gelap (di luar kotak modal) = tutup
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    // Dub tanpa voice line tetap terlihat, ditandai "belum ada"
+    function labelDubs() {
+      dialog.querySelectorAll('#dubSelect option[data-empty]').forEach((o) => {
+        o.textContent = `${o.value} (${t('voiceDubEmpty')})`;
+      });
+    }
+    labelDubs();
+    I18N.onChange(() => { renderTypeLabel(); labelDubs(); });
+  })();
+
+  // ---------- Leaderboard: tab per jenis tebakan, bahasa untuk board tebak VA ----------
+  (function () {
+    const ORIGINAL = {{ original|tojson }};
+    const tabs = document.querySelectorAll('[data-board-tab]');
+    const langWrap = document.getElementById('boardLangWrap');
+    const langSelect = document.getElementById('boardLang');
+    const actorBoard = document.querySelector('[data-board="actor"]');
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    tabs.forEach((tab) => tab.addEventListener('click', () => {
+      tabs.forEach((x) => x.setAttribute('aria-selected', String(x === tab)));
+      document.querySelectorAll('[data-board]').forEach((b) => {
+        b.hidden = b.dataset.board !== tab.dataset.boardTab;
+      });
+      langWrap.hidden = tab.dataset.boardTab !== 'actor';
+    }));
+
+    // Nama bahasa: Jepang = "Jepang (original)", lainnya "<bahasa> dub"
+    function labelLanguages() {
+      langSelect.querySelectorAll('option').forEach((o) => {
+        o.textContent = o.value === ORIGINAL ? t('voiceOriginal') : `${o.value} ${t('voiceDub')}`;
+      });
+    }
+
+    function renderRows(rows) {
+      const head = actorBoard.querySelector('.board-head').outerHTML;
+      const body = rows.length ? rows.map((row, i) => `
+        <div class="board-row">
+          <span class="rank">${String(i + 1).padStart(2, '0')}</span>
+          <span class="player"><span class="avatar" aria-hidden="true">${escHtml(row.player.slice(0, 2).toUpperCase())}</span>${escHtml(row.player)}</span>
+          <span class="streak">${Number(row.streak) || 0}</span>
+          <span class="score">${(Number(row.score) || 0).toLocaleString('en-US')}</span>
+        </div>`).join('')
+        : `<div class="board-empty" data-i18n="boardEmpty">${escHtml(t('boardEmpty'))}</div>`;
+      actorBoard.innerHTML = head + body;
+    }
+
+    let request = 0;
+    langSelect.addEventListener('change', async () => {
+      const mine = ++request;
+      actorBoard.setAttribute('aria-busy', 'true');
+      try {
+        const res = await fetch('/api/leaderboard?type=actor&lang=' + encodeURIComponent(langSelect.value));
+        const rows = await res.json();
+        if (mine === request) renderRows(Array.isArray(rows) ? rows : []);
+      } catch (err) {
+        console.error('Failed to load leaderboard', err);
+      } finally {
+        if (mine === request) actorBoard.removeAttribute('aria-busy');
+      }
+    });
+    labelLanguages();
+    I18N.onChange(labelLanguages);
+  })();
+
+  /* ---------------- Hero: carousel voice actor ----------------
+     - Satu slide = satu VA: scene, info VA (foto dari admin),
+       dan karakter yang dia suarakan. Klik karakter = putar scene-nya.
+     - Berputar tanpa ujung: track = [clone terakhir, VA 1..n, clone pertama].
+     - Geser (mouse/touch), tombol panah, atau tombol ← → saat fokus di panel.
+     - Pindah otomatis setelah scene selesai (atau FALLBACK_MS tanpa scene);
+       berhenti saat kursor/fokus di panel, setelah memilih karakter,
+       dan selalu mati untuk prefers-reduced-motion.
+  ---------------------------------------------------------------- */
+  // Nama VA: link ke blog pribadi kalau ada (hanya https), dengan animasi garis bawah
+  function vaNameHtml(name, blog, tabAttr){
+    const safe = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    if(!blog || !/^https:\/\//.test(blog)) return safe(name);
+    return `<a class="va-name-link" href="${safe(blog)}" target="_blank" rel="noopener noreferrer"${tabAttr || ''}>${safe(name)}<span class="sr-only">${safe(t('vaBlogLink'))}</span></a>`;
+  }
+
+  (function heroShowcase(){
+    const card = document.getElementById('heroCard');
+    const carousel = document.getElementById('heroCarousel');
+    const track = document.getElementById('heroTrack');
+    const dotsWrap = document.getElementById('heroDots');
+    const countEl = document.getElementById('heroCount');
+    const soundBtn = document.getElementById('heroSoundToggle');
+    const prevBtn = document.getElementById('heroPrev');
+    const nextBtn = document.getElementById('heroNext');
+    if(!card || !carousel || !track) return;
+
+    const FALLBACK_MS = 7000;   // slide tanpa scene
+    const SAFETY_MS = 30000;    // kalau video/YouTube tidak pernah memberi "ended"
+    const SWIPE_THRESHOLD = 50;
+    const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const PLAY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
+    const SOUND_OFF_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+    const SOUND_ON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>';
+
+    let actors = {{ showcase|tojson }};
+    const ORIGINAL_LANG = {{ original|tojson }};
+    const langSelect = document.getElementById('heroLang');
+    const langNote = document.getElementById('heroLangNote');
+    let lang = ORIGINAL_LANG;   // versi suara yang ditampilkan carousel
+    let showcaseRequest = 0;
+    let index = 0;          // VA yang aktif (0..n-1)
+    let pos = 0;            // posisi di track (termasuk clone)
+    let activeRole = [];    // karakter terpilih per VA
+    let wantSound = false;  // browser memblokir autoplay bersuara, jadi mulai tanpa suara
+    let held = false;       // kursor / fokus di panel
+    let engaged = false;    // pengunjung memilih karakter: jangan pindah otomatis
+    let sceneDone = false;
+    let advanceTimer = null, safetyTimer = null, snapTimer = null;
+    let ytPlayer = null, ytApiPromise = null;
+
+    // Teks dari database wajib di-escape
+    function esc(value){
+      return String(value ?? '').replace(/[&<>"']/g, (c) =>
+        ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    const count = () => actors.length;
+    const roleOf = (i) => (actors[i].roles || [])[activeRole[i] || 0];
+
+    function youtubeIdFromEmbed(url){
+      const m = /embed\/([A-Za-z0-9_-]+)/.exec(url || '');
+      return m ? m[1] : null;
+    }
+
+    function placeholderHtml(){
+      return `<div class="scene-placeholder">
+                <strong>${esc(t('sceneMissing'))}</strong>
+                <span>${esc(t('sceneMissingHint'))}</span>
+              </div>`;
+    }
+
+    // live = media yang benar-benar diputar (hanya untuk slide aktif)
+    function sceneHtml(role, live){
+      if(!role || role.sceneType === 'none') return placeholderHtml();
+      const url = role.sceneEmbedUrl;
+      if(role.sceneType === 'youtube'){
+        if(live){
+          return `<iframe id="heroYt" src="${esc(url)}${url.includes('?') ? '&' : '?'}autoplay=1&mute=${wantSound ? 0 : 1}&rel=0&enablejsapi=1&playsinline=1" title="${esc(role.character)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+        }
+        const id = youtubeIdFromEmbed(url);
+        const thumb = id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : '';
+        return `<div class="scene-poster" style="background-image:url('${thumb}')"><div class="scene-poster-play">${PLAY_SVG}</div></div>`;
+      }
+      if(live) return `<video id="heroVideo" autoplay ${wantSound ? '' : 'muted'} playsinline preload="auto" src="${esc(url)}"></video>`;
+      return `<div class="scene-poster"><div class="scene-poster-play">${PLAY_SVG}</div></div>`;
+    }
+
+    function slideHtml(a, i, isClone){
+      const n = count();
+      const role = roleOf(i);
+      const tab = isClone ? ' tabindex="-1"' : '';
+      // Hover / focus the photo: profile card (static/va-card.js)
+      const cardRoles = (a.roles || []).slice(0, 3).map((r) => [r.character, r.anime]);
+      const avatar = `<span class="va-hover" tabindex="${isClone ? -1 : 0}" data-va-card data-va-name="${esc(a.actor)}" data-va-jp="${esc(a.jp)}" data-va-image="${esc(a.image)}" data-va-initials="${esc(a.initials)}" data-va-lang="${esc(lang)}" data-va-roles="${esc(JSON.stringify(cardRoles))}">`
+        + (a.image
+          ? `<img class="reveal-avatar reveal-avatar-img" src="${esc(a.image)}" alt="${esc(a.actor)}" width="56" height="56" loading="lazy">`
+          : `<div class="reveal-avatar" aria-hidden="true">${esc(a.initials)}</div>`)
+        + `</span>`;
+      const roles = (a.roles || []).map((r, ri) => `
+        <button type="button" class="role-btn" data-role="${ri}" aria-pressed="${ri === (activeRole[i] || 0)}"${tab}>
+          <span class="char">${esc(r.character)}</span><span class="role-anime">${esc(r.anime)}</span>
+          ${r.sceneType !== 'none' ? `<svg class="role-has-scene" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>` : ''}
+        </button>`).join('');
+      return `
+        <div class="hero-slide" data-index="${i}"${isClone ? ' data-clone aria-hidden="true" inert' : ` role="group" aria-roledescription="slide" aria-label="${i + 1} / ${n}"`}>
+          <div class="scene-frame">${sceneHtml(role, false)}<div class="scene-frame-catcher"></div></div>
+          ${role ? `<div class="scene-caption"><span class="cap-char">${esc(role.character)}</span><span>${esc(role.anime)}</span></div>` : ''}
+          <div class="reveal-top hero-reveal-top">
+            ${avatar}
+            <div class="va-text">
+              <h4>${vaNameHtml(a.actor, a.blog, tab)}</h4>
+              ${a.jp ? `<div class="jp">${esc(a.jp)}</div>` : ''}
+            </div>
+          </div>
+          <p class="roles-title">${esc(t('rolesTitle'))}</p>
+          <div class="role-picker">${roles}</div>
+        </div>`;
+    }
+
+    // Lebar presisi (offsetWidth dibulatkan, selisihnya menumpuk per slide)
+    const slideWidth = () => carousel.getBoundingClientRect().width;
+
+    function realSlide(i){
+      return track.querySelector(`.hero-slide[data-index="${i}"]:not([data-clone])`);
+    }
+
+    function setTrackPosition(instant){
+      track.style.transition = instant ? 'none' : '';
+      track.style.transform = `translateX(${-pos * slideWidth()}px)`;
+      if(instant) void track.offsetWidth;   // reflow supaya "none" berlaku
+    }
+
+    function renderMeta(){
+      const n = count();
+      if(countEl) countEl.textContent = `${index + 1} / ${n}`;
+      if(dotsWrap){
+        dotsWrap.innerHTML = actors.map((_, i) =>
+          `<span class="hero-dot${i === index ? ' active' : ''}"></span>`).join('');
+      }
+      const single = n < 2;
+      if(prevBtn) prevBtn.disabled = single;
+      if(nextBtn) nextBtn.disabled = single;
+    }
+
+    function build(){
+      const n = count();
+      if(!n) return;
+      if(index >= n) index = 0;
+      activeRole = actors.map((a, i) => Math.min(activeRole[i] || 0, Math.max(0, (a.roles || []).length - 1)));
+      const html = actors.map((a, i) => slideHtml(a, i, false)).join('');
+      track.innerHTML = n > 1
+        ? slideHtml(actors[n - 1], n - 1, true) + html + slideHtml(actors[0], 0, true)
+        : html;
+      pos = n > 1 ? index + 1 : 0;
+      setTrackPosition(true);
+      renderMeta();
+      activate();
+    }
+
+    /* ---------- media ---------- */
+    function clearTimers(){
+      clearTimeout(advanceTimer); advanceTimer = null;
+      clearTimeout(safetyTimer); safetyTimer = null;
+    }
+
+    function canAdvance(){ return !REDUCED && !held && !engaged && !document.hidden && count() > 1; }
+
+    function scheduleAdvance(ms){
+      clearTimeout(advanceTimer);
+      advanceTimer = canAdvance() ? setTimeout(() => go(index + 1), ms) : null;
+    }
+
+    function sceneEnded(){
+      sceneDone = true;
+      scheduleAdvance(1200);
+    }
+
+    function stopMedia(i){
+      const frame = realSlide(i)?.querySelector('.scene-frame');
+      if(ytPlayer){ try{ ytPlayer.destroy(); }catch(e){} ytPlayer = null; }
+      if(frame){
+        const v = frame.querySelector('video');
+        if(v){ try{ v.pause(); }catch(e){} }
+        frame.innerHTML = sceneHtml(roleOf(i), false) + '<div class="scene-frame-catcher"></div>';
+      }
+    }
+
+    function loadYouTubeApi(){
+      if(window.YT && window.YT.Player) return Promise.resolve();
+      if(ytApiPromise) return ytApiPromise;
+      ytApiPromise = new Promise((resolve) => {
+        const prevReady = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = function(){
+          if(typeof prevReady === 'function') prevReady();
+          resolve();
+        };
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      });
+      return ytApiPromise;
+    }
+
+    function activate(){
+      const slide = realSlide(index);
+      if(!slide) return;
+      const frame = slide.querySelector('.scene-frame');
+      const role = roleOf(index);
+      clearTimers();
+      sceneDone = false;
+      frame.innerHTML = sceneHtml(role, true) + '<div class="scene-frame-catcher"></div>';
+
+      const caption = slide.querySelector('.scene-caption');
+      if(caption && role){
+        caption.innerHTML = `<span class="cap-char">${esc(role.character)}</span><span>${esc(role.anime)}</span>`;
+      }
+      slide.querySelectorAll('.role-btn').forEach((b) =>
+        b.setAttribute('aria-pressed', String(Number(b.dataset.role) === (activeRole[index] || 0))));
+
+      if(!role || role.sceneType === 'none'){
+        sceneDone = true;
+        scheduleAdvance(FALLBACK_MS);
+        return;
+      }
+      safetyTimer = setTimeout(sceneEnded, SAFETY_MS);
+      const myIndex = index;
+      if(role.sceneType === 'youtube'){
+        loadYouTubeApi().then(() => {
+          const el = document.getElementById('heroYt');
+          if(myIndex !== index || !el) return;
+          try{
+            ytPlayer = new YT.Player(el, { events: {
+              onReady: (e) => { if(wantSound) e.target.unMute(); else e.target.mute(); },
+              onStateChange: (e) => { if(e.data === YT.PlayerState.ENDED) sceneEnded(); },
+            }});
+          }catch(e){ /* timer pengaman tetap jalan */ }
+        });
+      } else {
+        const v = document.getElementById('heroVideo');
+        if(v){
+          v.muted = !wantSound;
+          const attempt = v.play();
+          if(attempt && attempt.catch) attempt.catch(() => { v.muted = true; v.play().catch(() => {}); });
+          v.addEventListener('ended', sceneEnded, { once: true });
+        }
+      }
+    }
+
+    /* ---------- navigasi ---------- */
+    // target boleh -1 atau n: track bergeser ke clone, lalu melompat diam-diam
+    function go(target){
+      const n = count();
+      if(n < 2) return;
+      // Masih di clone (klik cepat sebelum transisi selesai): snap ke slide aslinya dulu
+      if(pos !== index + 1){ pos = index + 1; setTrackPosition(true); }
+      stopMedia(index);
+      index = ((target % n) + n) % n;
+      pos = target + 1;
+      engaged = false;
+      setTrackPosition(false);
+      renderMeta();
+      activate();
+      // Mendarat di clone: lompat ke slide aslinya setelah transisi. transitionend
+      // tidak datang kalau transisi mati (prefers-reduced-motion), jadi pakai timer juga.
+      clearTimeout(snapTimer);
+      if(pos !== index + 1){
+        const ms = parseFloat(getComputedStyle(track).transitionDuration) * 1000 || 0;
+        snapTimer = setTimeout(snapToReal, ms + 50);
+      }
+    }
+
+    function snapToReal(){
+      clearTimeout(snapTimer);
+      if(pos !== index + 1){ pos = index + 1; setTrackPosition(true); }
+    }
+
+    track.addEventListener('transitionend', (e) => {
+      if(e.target !== track || e.propertyName !== 'transform') return;
+      snapToReal();
+    });
+
+    prevBtn && prevBtn.addEventListener('click', () => go(index - 1));
+    nextBtn && nextBtn.addEventListener('click', () => go(index + 1));
+    card.addEventListener('keydown', (e) => {
+      if(e.target.closest('input, textarea')) return;
+      if(e.key === 'ArrowLeft'){ e.preventDefault(); go(index - 1); }
+      else if(e.key === 'ArrowRight'){ e.preventDefault(); go(index + 1); }
+    });
+
+    // Pilih karakter -> putar scene karakter itu
+    track.addEventListener('click', (e) => {
+      const btn = e.target.closest('.role-btn');
+      if(!btn || btn.closest('[data-clone]')) return;
+      const i = Number(btn.closest('.hero-slide').dataset.index);
+      if(i !== index) return;
+      activeRole[i] = Number(btn.dataset.role);
+      engaged = true;
+      if(ytPlayer){ try{ ytPlayer.destroy(); }catch(err){} ytPlayer = null; }
+      activate();
+    });
+
+    // Jeda selama kursor / fokus ada di panel
+    function setHeld(value){
+      held = value;
+      if(held){ clearTimeout(advanceTimer); advanceTimer = null; }
+      else if(sceneDone) scheduleAdvance(FALLBACK_MS / 2);
+    }
+    card.addEventListener('pointerenter', () => setHeld(true));
+    card.addEventListener('pointerleave', () => setHeld(false));
+    card.addEventListener('focusin', () => setHeld(true));
+    card.addEventListener('focusout', (e) => { if(!card.contains(e.relatedTarget)) setHeld(false); });
+
+    /* ---------- suara ---------- */
+    function updateSoundBtn(){
+      if(!soundBtn) return;
+      soundBtn.innerHTML = wantSound ? SOUND_ON_SVG : SOUND_OFF_SVG;
+      soundBtn.setAttribute('aria-pressed', String(wantSound));
+      soundBtn.dataset.i18nAriaLabel = wantSound ? 'soundOff' : 'soundOn';
+      soundBtn.setAttribute('aria-label', t(wantSound ? 'soundOff' : 'soundOn'));
+    }
+    soundBtn && soundBtn.addEventListener('click', () => {
+      wantSound = !wantSound;
+      updateSoundBtn();
+      const v = document.getElementById('heroVideo');
+      if(v) v.muted = !wantSound;
+      if(ytPlayer){ try{ wantSound ? ytPlayer.unMute() : ytPlayer.mute(); }catch(e){} }
+    });
+
+    /* ---------- geser (mouse + touch) ---------- */
+    let dragging = false, dragStartX = 0, dragBase = 0;
+    carousel.addEventListener('pointerdown', (e) => {
+      if(count() < 2 || e.target.closest('button, a')) return;
+      dragging = true;
+      dragStartX = e.clientX;
+      dragBase = -pos * slideWidth();
+      track.style.transition = 'none';
+      carousel.classList.add('is-dragging');
+      try{ carousel.setPointerCapture(e.pointerId); }catch(err){}
+    });
+    carousel.addEventListener('pointermove', (e) => {
+      if(dragging) track.style.transform = `translateX(${dragBase + e.clientX - dragStartX}px)`;
+    });
+    function endDrag(e){
+      if(!dragging) return;
+      dragging = false;
+      carousel.classList.remove('is-dragging');
+      const delta = e.clientX - dragStartX;
+      track.style.transition = '';
+      if(delta <= -SWIPE_THRESHOLD) go(index + 1);
+      else if(delta >= SWIPE_THRESHOLD) go(index - 1);
+      else setTrackPosition(false);
+    }
+    carousel.addEventListener('pointerup', endDrag);
+    carousel.addEventListener('pointercancel', endDrag);
+
+    window.addEventListener('resize', () => { if(!dragging) setTrackPosition(true); });
+    document.addEventListener('visibilitychange', () => {
+      if(document.hidden){ clearTimers(); stopMedia(index); }
+      else activate();
+    });
+
+    // Teks dinamis (judul peran, placeholder) ikut bahasa
+    I18N.onChange(() => { stopMedia(index); build(); updateSoundBtn(); });
+
+    build();
+    updateSoundBtn();
+
+    // Data carousel per versi suara dari /api/showcase.
+    // switching = pengunjung baru ganti dub: mulai dari VA pertama.
+    function loadShowcase(wanted, switching){
+      const mine = ++showcaseRequest;
+      card.setAttribute('aria-busy', 'true');
+      return fetch('/api/showcase?lang=' + encodeURIComponent(wanted))
+        .then((res) => res.ok ? res.json() : Promise.reject(res.status))
+        .then((payload) => {
+          if(mine !== showcaseRequest) return;
+          const fresh = payload.actors || [];
+          if(!fresh.length){
+            // Belum ada VA untuk dub ini: tetap di versi sebelumnya
+            if(switching){
+              langSelect.value = lang;
+              showLangNote(t('showcaseLangEmpty', {lang: langLabel(wanted)}));
+            }
+            return;
+          }
+          showLangNote('');
+          if(!switching && JSON.stringify(fresh) === JSON.stringify(actors)) return;
+          const current = actors[index] && actors[index].actor;
+          stopMedia(index);
+          lang = wanted;
+          actors = fresh;
+          if(switching){ index = 0; activeRole = []; engaged = false; }
+          else {
+            const keep = actors.findIndex((a) => a.actor === current);
+            index = keep >= 0 ? keep : 0;
+          }
+          build();
+        })
+        .catch((err) => {
+          console.error('Failed to load showcase', err);
+          if(switching && mine === showcaseRequest) langSelect.value = lang;
+        })
+        .finally(() => { if(mine === showcaseRequest) card.removeAttribute('aria-busy'); });
+    }
+
+    function langLabel(value){
+      return value === ORIGINAL_LANG ? t('voiceOriginal') : `${value} ${t('voiceDub')}`;
+    }
+
+    function showLangNote(text){
+      if(!langNote) return;
+      langNote.textContent = text;
+      langNote.hidden = !text;
+    }
+
+    // Label pendek (nama bahasa saja) supaya muat sebaris dengan judul "Voice actor";
+    // dub tanpa voice line diberi tanda "belum ada"
+    function labelLangOptions(){
+      if(!langSelect) return;
+      [...langSelect.options].forEach((o) => {
+        o.textContent = o.value + (o.hasAttribute('data-empty') ? ` (${t('voiceDubEmpty')})` : '');
+      });
+    }
+
+    if(langSelect){
+      labelLangOptions();
+      I18N.onChange(labelLangOptions);
+      langSelect.addEventListener('change', () => loadShowcase(langSelect.value, true));
+    }
+    loadShowcase(ORIGINAL_LANG, false);
+  })();
+</script>
+
+</body>
+</html>

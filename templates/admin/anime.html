@@ -1,0 +1,105 @@
+{% extends "admin/_base.html" %}
+{% macro keep_filters() %}<input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="unlinked" value="{{ '1' if unlinked else '' }}">{% endmacro %}
+{% block content %}
+{% if not enabled %}
+  <div class="feedback-banner wrong">Database belum terhubung.</div>
+{% elif missing_table %}
+  <div class="feedback-banner wrong">Data seri anime belum tersedia di database.</div>
+{% else %}
+
+<div class="admin-head">
+  <h2>Anime</h2>
+  <div class="board-tabs" role="tablist">
+    <a class="board-tab" role="tab" aria-selected="{{ 'false' if unlinked else 'true' }}" href="{{ url_for('admin.anime_page', q=q or None) }}">Semua</a>
+    <a class="board-tab" role="tab" aria-selected="{{ 'true' if unlinked else 'false' }}" href="{{ url_for('admin.anime_page', unlinked=1, q=q or None) }}">Tanpa judul lain</a>
+  </div>
+</div>
+
+<form class="admin-search" method="get" action="{{ url_for('admin.anime_page') }}" role="search">
+  {% if unlinked %}<input type="hidden" name="unlinked" value="1">{% endif %}
+  <label class="field">
+    <span>Cari judul (ejaan apa pun) atau nama karakter</span>
+    <input class="guess-input" type="search" name="q" value="{{ q }}" maxlength="80" placeholder="KonoSuba, Kono Subarashii…, Kazuma">
+  </label>
+  <button class="btn btn-primary" type="submit">Cari</button>
+  {% if q %}<a class="btn" href="{{ url_for('admin.anime_page', unlinked=1 if unlinked else None) }}">Hapus filter</a>{% endif %}
+</form>
+
+<p class="actors-intro actors-intro-tight">Satu baris = satu seri. <strong>Nama tampilan</strong> dipakai di seluruh web, jadi pendekkan kalau judulnya panjang (misalnya KonoSuba). <strong>Judul lain</strong> (judul lengkap, Inggris, singkatan, season 2, film) membuat kontributor yang mengetik salah satunya masuk ke seri yang sama. Kalau tetap ada duplikat, gabungkan.</p>
+<p class="actors-intro">Karakter: mengganti nama memperbarui semua voice actor dan bahasanya. Memakai nama karakter lain di seri yang sama menggabungkan keduanya.</p>
+{% if legacy %}
+<div class="feedback-banner wrong admin-flash"><p>{{ legacy }} karakter lama belum terhubung ke seri mana pun. Karakter terhubung otomatis saat ada kiriman baru untuknya.</p></div>
+{% endif %}
+
+{% with messages = get_flashed_messages(with_categories=true, category_filter=['anime-ok', 'anime-error']) %}
+  {% for cat, m in messages %}
+  <div class="feedback-banner {{ 'correct' if cat == 'anime-ok' else 'wrong' }} admin-flash" role="status">{{ m }}</div>
+  {% endfor %}
+{% endwith %}
+
+{% for s in series %}
+<article class="anime-row" id="anime-{{ s.id }}">
+  <div class="anime-id">
+    <div class="actor-text">
+      <span class="actor-name">{{ s.display_name }}</span>
+      {% if s.title != s.display_name %}<span class="meta-sub">{{ s.title }}</span>{% endif %}
+      {% if not s.synonyms %}<span class="review-tag review-tag-warn">belum ada judul lain</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="anime-forms">
+    <form class="anime-form" method="post" action="{{ url_for('admin.anime_display', series_id=s.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">{{ keep_filters() }}
+      <label class="field"><span>Nama tampilan di web</span>
+        <input class="guess-input" name="display_name" maxlength="80" required value="{{ s.display_name }}"></label>
+      <button class="btn btn-primary" type="submit">Simpan nama</button>
+    </form>
+
+    <form class="anime-form" method="post" action="{{ url_for('admin.anime_aliases', series_id=s.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">{{ keep_filters() }}
+      <label class="field"><span>Judul lain, pisahkan dengan koma</span>
+        <textarea class="guess-input anime-aliases" name="aliases" rows="2" maxlength="2600" placeholder="Kono Subarashii Sekai ni Shukufuku wo!, KonoSuba 2">{{ (s.synonyms or [])|join(', ') }}</textarea></label>
+      <button class="btn" type="submit">Simpan judul</button>
+    </form>
+
+    {% if everything|length > 1 %}
+    <form class="anime-form" method="post" action="{{ url_for('admin.anime_merge', series_id=s.id) }}"
+          data-confirm-title="Gabungkan {{ s.display_name }}?" data-confirm-ok="Gabungkan" data-confirm-danger
+          data-confirm="Seri {{ s.display_name }} dihapus, dan semua karakter serta judulnya dipindahkan ke seri yang dipilih. Ini tidak bisa dibatalkan.">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">{{ keep_filters() }}
+      <label class="field"><span>Duplikat? Gabungkan ke</span>
+        <select class="guess-input" name="target" required>
+          <option value="">Pilih seri</option>
+          {% for o in everything if o.id != s.id %}<option value="{{ o.id }}">{{ o.display_name }}{% if o.title != o.display_name %} ({{ o.title }}){% endif %}</option>{% endfor %}
+        </select></label>
+      <button class="btn btn-stop" type="submit">Gabungkan</button>
+    </form>
+    {% endif %}
+
+    <details class="anime-chars"{% if q %} open{% endif %}>
+      <summary>{{ s.characters|length }} karakter</summary>
+      {% if s.characters|length > 1 %}<datalist id="cast-{{ s.id }}">{% for c in s.characters %}<option value="{{ c.name }}">{% endfor %}</datalist>{% endif %}
+      {% for c in s.characters %}
+      <form class="anime-char" method="post" action="{{ url_for('admin.anime_character', series_id=s.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">{{ keep_filters() }}
+        <input type="hidden" name="old_name" value="{{ c.name }}">
+        <div class="anime-char-who">
+          <span>{{ c.name }}</span>
+          <span class="meta-sub">{% for r in c.rows %}{{ r.voice_actor.name if r.voice_actor else '?' }} ({{ 'Jepang' if r.language == 'Japanese' else r.language }}){% if not loop.last %}, {% endif %}{% endfor %}</span>
+        </div>
+        <label class="field"><span class="sr-only">Nama baru untuk {{ c.name }}</span>
+          <input class="guess-input" name="new_name" maxlength="80" required value="{{ c.name }}"{% if s.characters|length > 1 %} list="cast-{{ s.id }}"{% endif %}></label>
+        <button class="btn btn-sm" type="submit">Ganti nama</button>
+      </form>
+      {% else %}
+      <p class="field-hint">Belum ada karakter.</p>
+      {% endfor %}
+    </details>
+  </div>
+</article>
+{% else %}
+  <div class="board-empty">{% if q or unlinked %}Tidak ada seri yang cocok dengan filter ini.{% else %}Belum ada anime. Seri dibuat otomatis dari kiriman kontributor.{% endif %}</div>
+{% endfor %}
+
+{% endif %}
+{% endblock %}

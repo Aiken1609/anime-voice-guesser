@@ -1,0 +1,28 @@
+{# Footer bersama. compact=True untuk halaman kerja (game, kontribusi): hanya baris bantuan + sumber data. #}
+<footer{% if compact %} class="footer-compact"{% endif %}>
+  {% if not compact %}
+  <div class="footer-top">
+    <div class="footer-brand">
+      <div class="logo">Anime Voice Guesser</div>
+      <p data-i18n="footerText">Dibuat untuk merayakan performa di balik karakter favoritmu, dengan sumber audio berlisensi dan sah, bukan hasil unggahan episode penuh.</p>
+    </div>
+    <div class="footer-cols">
+      <div class="footer-col">
+        <h3 data-i18n="footerPlayTitle">Main</h3>
+        <a href="{{ url_for('pages.index') }}#modes" {% if request.endpoint == 'pages.index' %}data-open-modes{% endif %} data-i18n="navModes">Mode</a>
+        <a href="{{ url_for('pages.index') }}#board" data-i18n="navBoard">Papan Peringkat</a>
+        <a href="{{ url_for('contribute.form') }}" data-i18n="navContribute">Kontribusi</a>
+      </div>
+      <div class="footer-col">
+        <h3 data-i18n="footerSupportTitle">Bantuan</h3>
+        <a class="footer-mail" href="mailto:{{ support_email }}">{{ support_email }}</a>
+        <p data-i18n="footerSupportText">Pertanyaan, laporan voice line atau nama yang salah, dan permintaan penghapusan konten oleh pemilik hak: kirim email ke alamat ini.</p>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  <div class="fine">
+    <span data-i18n="footerFine">© 2026. Voice line dikirim oleh komunitas.</span>
+    {% if compact %}<span><span data-i18n="footerSupportShort">Bantuan:</span> <a class="footer-mail" href="mailto:{{ support_email }}">{{ support_email }}</a></span>{% endif %}
+  </div>
+</footer>

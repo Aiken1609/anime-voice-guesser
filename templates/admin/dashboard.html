@@ -1,0 +1,321 @@
+{% extends "admin/_base.html" %}
+{% block content %}
+{% if not enabled %}
+  <div class="feedback-banner wrong">Database belum terhubung.</div>
+{% else %}
+
+<div class="admin-head">
+  <h2>Review voice line</h2>
+  <div class="board-tabs" role="tablist">
+    {% for key, label in [('pending', 'Menunggu'), ('approved', 'Disetujui'), ('rejected', 'Ditolak')] %}
+    <a class="board-tab" role="tab" aria-selected="{{ 'true' if status == key else 'false' }}"
+       href="{{ url_for('admin.dashboard', status=key, q=q or None, unpaired='1' if unpaired else None) }}">{{ label }} <span class="mono">{{ counts[key] }}</span></a>
+    {% endfor %}
+  </div>
+</div>
+
+<form class="admin-search" method="get" action="{{ url_for('admin.dashboard') }}" role="search">
+  <input type="hidden" name="status" value="{{ status }}">
+  <label class="field">
+    <span>Cari judul scene, karakter, voice actor (semua versi bahasa), anime, atau pengirim</span>
+    <input class="guess-input" type="search" name="q" value="{{ q }}" maxlength="80" placeholder="Judul scene, Yor Forger, Saori Hayami, SPY x FAMILY, atau nama / email pengirim">
+  </label>
+  <label class="check-field">
+    <input type="checkbox" name="unpaired" value="1"{% if unpaired %} checked{% endif %}>
+    <span>Hanya dub yang belum dipasangkan ke scene Jepang</span>
+  </label>
+  <button class="btn btn-primary" type="submit">Cari</button>
+  {% if q or unpaired %}<a class="btn" href="{{ url_for('admin.dashboard', status=status) }}">Hapus filter</a>{% endif %}
+</form>
+{% if q or unpaired %}
+<p class="admin-result" role="status">{{ samples|length }} hasil{% if q %} untuk "{{ q }}"{% endif %}{% if unpaired %}, dub belum dipasangkan{% endif %} di tab {{ {'pending': 'Menunggu', 'approved': 'Disetujui', 'rejected': 'Ditolak'}[status] }}.</p>
+{% endif %}
+
+{% with messages = get_flashed_messages(with_categories=true, category_filter=['pair-ok', 'pair-error']) %}
+  {% for category, m in messages %}
+  <div class="feedback-banner {{ 'correct' if category == 'pair-ok' else 'wrong' }} admin-flash" role="status">{{ m }}</div>
+  {% endfor %}
+{% endwith %}
+
+{% with messages = get_flashed_messages(category_filter=['message']) %}
+  {% for m in messages %}
+  <div class="feedback-banner {{ 'correct' if m == 'approved' else 'wrong' }} admin-flash">
+    {{ 'Voice line disetujui, sekarang muncul di game.' if m == 'approved' else 'Voice line ditolak. Kontributor melihat alasannya di halaman Kiriman saya, dan kiriman ini dihapus otomatis setelah %d hari.'|format(retention_days) }}
+  </div>
+  {% endfor %}
+{% endwith %}
+
+{% if samples %}
+<p class="review-list-hint">Arahkan kursor ke satu baris untuk ringkasan dan cuplikan scene-nya. Klik untuk membuka review lengkap.</p>
+<ul class="review-list">
+{% for s in samples %}
+{% set char = s.character %}
+{% set va = char.voice_actor %}
+{% set is_dub = char.language and char.language != 'Japanese' %}
+<li class="review-item" data-scene-type="{{ s.sceneType }}" data-scene-src="{{ s.sceneEmbedUrl }}">
+  <details id="sample-{{ s.id }}">
+    <summary class="review-row">
+      <span class="review-row-main">
+        <span class="review-row-title">{{ s.scene_title or char.name }}</span>
+        <span class="review-row-sub">{{ char.name }}, {{ char.anime }}{% if s.source_text %} <span class="mono">{{ s.source_text }}</span>{% endif %}</span>
+      </span>
+      <span class="review-row-va">{{ va.name }}</span>
+      <span class="review-row-tags">
+        <span class="review-tag">{{ 'Dub ' ~ char.language if is_dub else 'Jepang' }}</span>
+        {% if is_dub and not s.original_id %}<span class="review-tag review-tag-warn">belum dipasangkan</span>{% endif %}
+        {% if va.status == 'pending' or char.status == 'pending' %}<span class="badge-new">baru</span>{% endif %}
+        {% if s.status == 'rejected' and days_left(s) %}<span class="review-tag">dihapus {{ days_left(s) }} hari lagi</span>{% endif %}
+      </span>
+      <time class="review-row-date mono" datetime="{{ s.created_at }}">{{ s.created_at[:16]|replace('T', ' ') }}</time>
+      <svg class="review-row-chevron" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>
+    </summary>
+    <article class="review-card">
+      <div class="review-media">
+        <div class="review-label">Audio voice line {% if s.duration_sec %}<span class="mono">({{ '%.1f'|format(s.duration_sec) }}s)</span>{% endif %}</div>
+        {% if s.audio %}
+          <audio controls preload="none" src="{{ s.audio }}"></audio>
+          <a class="review-link mono" href="{{ s.audio }}" target="_blank" rel="noopener noreferrer">{{ 'file unggahan' if s.storage_path else s.audio }}</a>
+        {% else %}
+          <p class="field-hint">Audio tidak tersedia.</p>
+        {% endif %}
+
+        {% if char.language and char.language != 'Japanese' %}
+          <div class="review-label">Versi Jepang (scene yang sama)</div>
+          {% if s.original_audio %}
+            <audio controls preload="none" src="{{ s.original_audio }}"></audio>
+            {% if s.original.scene_title %}<p class="field-hint"><strong>{{ s.original.scene_title }}</strong>{% if s.original.source_text %} <span class="mono">{{ s.original.source_text }}</span>{% endif %}</p>{% endif %}
+            {% if s.original.transcript %}<p class="field-hint">{{ s.original.transcript }}</p>{% endif %}
+            <p class="field-hint">Pastikan dub di atas kalimat yang sama. Kalau beda, ganti pasangannya atau tolak.</p>
+          {% else %}
+            <p class="field-hint">Belum dipasangkan, jadi di game tidak bisa ditukar langsung.</p>
+          {% endif %}
+
+          <!-- Pasangkan / ganti / lepas scene Jepang (juga untuk dub lama) -->
+          <form class="pair-form" method="post" action="{{ url_for('admin.set_original', sample_id=s.id) }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="{{ status }}">
+            <input type="hidden" name="q" value="{{ q }}">
+            {% if unpaired %}<input type="hidden" name="unpaired" value="1">{% endif %}
+            {% if s.original_choices %}
+            <label class="field">
+              <span>Scene Jepang dari {{ char.name }}</span>
+              <select class="guess-input" name="original_id" data-pair-select>
+                <option value="">Tidak dipasangkan</option>
+                {% for line in s.original_choices %}
+                <option value="{{ line.id }}" data-audio="{{ line.audio }}"{% if line.id == s.original_id %} selected{% endif %}>{{ line.label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <audio class="pair-preview" controls preload="none" hidden></audio>
+            <button class="btn btn-sm" type="submit">Simpan pasangan</button>
+            {% else %}
+            <p class="field-hint">Belum ada voice line Jepang yang disetujui untuk {{ char.name }} ({{ char.anime }}).</p>
+            {% if s.original_id %}<button class="btn btn-sm" type="submit">Lepas pasangan</button>{% endif %}
+            {% endif %}
+          </form>
+        {% endif %}
+
+        <div class="review-label">Video scene</div>
+        {% if s.sceneType == 'youtube' %}
+          <div class="scene-frame"><iframe src="{{ s.sceneEmbedUrl }}" title="scene" allowfullscreen></iframe></div>
+        {% elif s.sceneType == 'video' %}
+          <div class="scene-frame"><video controls preload="none" src="{{ s.sceneEmbedUrl }}"></video></div>
+          <a class="review-link mono" href="{{ s.video.url }}" target="_blank" rel="noopener noreferrer">buka video penuh</a>
+        {% else %}
+          <p class="field-hint">Tidak ada video.</p>
+        {% endif %}
+      </div>
+
+      <div class="review-info">
+        <dl class="review-meta">
+          <dt>Voice actor</dt>
+          <dd>{{ va.name }} {% if va.name_jp %}<span class="mono">{{ va.name_jp }}</span>{% endif %}
+              {% if va.status == 'pending' %}<span class="badge-new">baru</span>{% endif %}
+              <a class="meta-sub review-link" href="{{ url_for('admin.actors_page') }}#va-{{ va.id }}">{{ 'Ganti foto' if va.image_url else 'Belum ada foto, atur di sini' }}</a></dd>
+          <dt>Karakter</dt>
+          <dd>{{ char.name }} <span class="meta-sub">{{ char.anime }}</span>{% if char.language and char.language != 'Japanese' %} <span class="meta-sub">Dub {{ char.language }}</span>{% endif %}
+              {% if char.status == 'pending' %}<span class="badge-new">baru</span>{% endif %}</dd>
+          <dt>Scene</dt>
+          <dd>{{ s.scene_title or 'belum diisi' }}{% if s.source_text %} <span class="meta-sub mono">{{ s.source_text }}</span>{% endif %}</dd>
+          <dt>Pengirim</dt>
+          <dd>{{ s.submitted_by or 'anonim' }}{% if s.contributor_email %} <span class="meta-sub">{{ s.contributor_email }}</span>{% endif %} <span class="meta-sub">{{ s.created_at[:16]|replace('T', ' ') }}</span></dd>
+          {% if s.review_note %}<dt>Catatan</dt><dd>{{ s.review_note }}</dd>{% endif %}
+        </dl>
+
+        <form class="review-form" method="post" action="{{ url_for('admin.approve', sample_id=s.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="status" value="{{ status }}">
+          <input type="hidden" name="q" value="{{ q }}">
+          {% if unpaired %}<input type="hidden" name="unpaired" value="1">{% endif %}
+          <label class="field"><span>Judul scene</span>
+            <input class="guess-input" name="scene_title" maxlength="120" value="{{ s.scene_title or '' }}" placeholder="Belum diisi, misalnya: Eren bersumpah memusnahkan titan"></label>
+          <div class="source-row">
+            <label class="field"><span>Jenis</span>
+              <select class="guess-input" name="source_kind">
+                {% for k in source_kinds %}<option value="{{ k }}"{% if k == (s.source_kind or 'TV') %} selected{% endif %}>{{ k }}</option>{% endfor %}
+              </select></label>
+            <label class="field"><span>Season</span>
+              <input class="guess-input" name="source_season" inputmode="numeric" maxlength="2" value="{{ s.source_season or '' }}"></label>
+            <label class="field"><span>Episode</span>
+              <input class="guess-input" name="source_episode" inputmode="numeric" maxlength="4" value="{{ s.source_episode or '' }}"></label>
+            <label class="field"><span>Waktu</span>
+              <input class="guess-input" name="source_time" inputmode="numeric" maxlength="8" value="{{ timecode(s.source_time_sec) if s.source_time_sec is number else '' }}" placeholder="12:34"></label>
+          </div>
+          <div class="field-row">
+            <label class="field"><span>Scene + line mulai (detik)</span>
+              <input class="guess-input" name="video_start" inputmode="decimal" value="{{ s.video_start_sec if s.video_start_sec is not none else '' }}"></label>
+            <label class="field"><span>Scene selesai (detik, opsional)</span>
+              <input class="guess-input" name="video_end" inputmode="decimal" value="{{ s.video_end_sec if s.video_end_sec is not none else '' }}"></label>
+          </div>
+          <label class="field"><span>Transkrip</span>
+            <textarea class="guess-input" name="transcript" rows="2" maxlength="500">{{ s.transcript or '' }}</textarea></label>
+          {% if s.status != 'rejected' %}
+          <div class="reject-reason">
+            <label class="field"><span>Alasan penolakan (wajib kalau menolak)</span>
+              <input class="guess-input" name="note" maxlength="300" data-reject-note
+                     aria-describedby="note-hint-{{ s.id }}"></label>
+            <div class="reason-chips" role="group" aria-label="Alasan cepat">
+              {% for r in reject_reasons %}<button type="button" class="chip" data-reason="{{ r }}">{{ r }}</button>{% endfor %}
+            </div>
+            <p class="field-hint" id="note-hint-{{ s.id }}">Kontributor membaca alasan ini di halaman Kiriman saya, lalu bisa memperbaiki dan mengirim ulang. Kiriman yang ditolak dihapus otomatis setelah {{ retention_days }} hari.</p>
+          </div>
+          {% endif %}
+          <div class="review-actions">
+            <button class="btn btn-sm" type="submit" formaction="{{ url_for('admin.save_details', sample_id=s.id) }}">Simpan perubahan</button>
+            {% if s.status != 'approved' %}
+            <button class="btn btn-primary btn-sm" type="submit">Setujui</button>
+            {% endif %}
+            {% if s.status != 'rejected' %}
+            <button class="btn btn-stop btn-sm" type="submit" formaction="{{ url_for('admin.reject', sample_id=s.id) }}" data-reject>Tolak</button>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+    </article>
+  </details>
+
+  <!-- Ringkasan saat hover: scene langsung jalan (tanpa suara) -->
+  <div class="review-peek" aria-hidden="true">
+    <div class="review-peek-scene">{% if s.sceneType == 'none' %}<p class="field-hint">Tidak ada video.</p>{% endif %}</div>
+    <div class="review-peek-body">
+      <p class="review-peek-title">{{ s.scene_title or 'Judul scene belum diisi' }}</p>
+      {% if s.source_text %}<p class="mono review-peek-source">{{ s.source_text }}</p>{% endif %}
+      <dl class="review-peek-meta">
+        <dt>Voice actor</dt><dd>{{ va.name }}{% if va.name_jp %} <span class="mono">{{ va.name_jp }}</span>{% endif %}</dd>
+        <dt>Karakter</dt><dd>{{ char.name }}, {{ char.anime }}</dd>
+        <dt>Bahasa</dt><dd>{{ 'Dub ' ~ char.language if is_dub else 'Jepang (original)' }}{% if is_dub %}, {{ 'sudah dipasangkan ke scene Jepang' if s.original_id else 'belum dipasangkan' }}{% endif %}</dd>
+        <dt>Audio</dt><dd>{{ 'file unggahan' if s.storage_path else ('link CDN' if s.audio else 'tidak ada') }}{% if s.duration_sec %}, {{ '%.1f'|format(s.duration_sec) }} detik{% endif %}</dd>
+        {% if s.video_start_sec is not none %}<dt>Scene di video</dt><dd class="mono">{{ '%g'|format(s.video_start_sec) }}s{% if s.video_end_sec is not none %} sampai {{ '%g'|format(s.video_end_sec) }}s{% endif %}</dd>{% endif %}
+        <dt>Pengirim</dt><dd>{{ s.submitted_by or 'anonim' }}</dd>
+        {% if s.transcript %}<dt>Transkrip</dt><dd class="review-peek-quote">{{ s.transcript }}</dd>{% endif %}
+        {% if s.review_note %}<dt>Catatan</dt><dd>{{ s.review_note }}</dd>{% endif %}
+      </dl>
+    </div>
+  </div>
+</li>
+{% endfor %}
+</ul>
+{% else %}
+  <div class="board-empty">{{ 'Tidak ada yang cocok dengan filter ini.' if q or unpaired else 'Tidak ada voice line di sini.' }}</div>
+{% endif %}
+
+<script>
+  // Pasangan scene: dengarkan voice line Jepang yang dipilih sebelum menyimpan
+  document.querySelectorAll('[data-pair-select]').forEach((select) => {
+    const preview = select.closest('form').querySelector('.pair-preview');
+    const update = () => {
+      const src = select.selectedOptions[0] ? select.selectedOptions[0].dataset.audio : '';
+      preview.hidden = !src;
+      if (src) preview.src = src; else preview.removeAttribute('src');
+    };
+    select.addEventListener('change', update);
+    update();
+  });
+
+  // Alasan penolakan: pilihan cepat mengisi kolomnya; Tolak tanpa alasan ditahan
+  document.querySelectorAll('[data-reason]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const note = chip.closest('.reject-reason').querySelector('[data-reject-note]');
+      note.value = chip.dataset.reason;
+      note.setCustomValidity('');
+      note.focus();
+    });
+  });
+  document.querySelectorAll('[data-reject]').forEach((btn) => {
+    const note = btn.form.querySelector('[data-reject-note]');
+    // Setujui / Simpan tidak butuh alasan
+    btn.form.querySelectorAll('button[type="submit"]:not([data-reject])').forEach((other) => {
+      other.addEventListener('click', () => { if (note) note.setCustomValidity(''); });
+    });
+    btn.addEventListener('click', (e) => {
+      if (!note) return;
+      note.setCustomValidity(note.value.trim() ? '' : 'Isi alasan penolakan dulu, atau pilih salah satu alasan cepat.');
+      if (!note.reportValidity()) e.preventDefault();
+    });
+  });
+  document.querySelectorAll('[data-reject-note]').forEach((note) => {
+    note.addEventListener('input', () => note.setCustomValidity(''));
+  });
+
+  // Daftar review: buka baris dari link #sample-id (setelah simpan pasangan, dsb.)
+  (function () {
+    const target = location.hash && document.getElementById(location.hash.slice(1));
+    if (target && target.tagName === 'DETAILS') { target.open = true; target.scrollIntoView({ block: 'start' }); }
+  })();
+
+  // Ringkasan saat hover: scene diputar otomatis (tanpa suara) hanya selama baris
+  // di-hover / difokus, dan berhenti total begitu ditinggal. Tanpa hover (layar
+  // sentuh) ringkasan tidak dipakai; klik baris tetap membuka review lengkap.
+  (function () {
+    const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let timer = 0;
+
+    function sceneHtml(item) {
+      const type = item.dataset.sceneType, src = item.dataset.sceneSrc;
+      // Diputar hanya karena admin mengarahkan kursor ke baris ini (bukan otomatis
+      // saat halaman dibuka), tanpa suara, dan berhenti begitu ditinggal.
+      if (type === 'video') {
+        return `<video src="${esc(src)}" muted playsinline autoplay preload="auto"></video>`;
+      }
+      if (type === 'youtube') {
+        const sep = src.includes('?') ? '&' : '?';
+        return `<iframe src="${esc(src + sep + 'autoplay=1&mute=1&controls=0&playsinline=1')}" title="scene" allow="autoplay; encrypted-media"></iframe>`;
+      }
+      return '';
+    }
+
+    function show(item) {
+      if (!canHover.matches || item.querySelector('details').open) return;
+      const peek = item.querySelector('.review-peek');
+      const slot = peek.querySelector('.review-peek-scene');
+      if (item.dataset.sceneType !== 'none' && !slot.firstElementChild) slot.innerHTML = sceneHtml(item);
+      // Di bawah baris; kalau tidak muat di layar, di atasnya
+      peek.classList.remove('is-above');
+      item.classList.add('is-peeking');
+      // Taruh di sisi yang ruangnya lebih lega (bawah atau atas baris)
+      const r = peek.getBoundingClientRect(), row = item.getBoundingClientRect();
+      if (r.bottom > window.innerHeight - 8 && row.top > window.innerHeight - row.bottom) peek.classList.add('is-above');
+    }
+
+    function hide(item) {
+      item.classList.remove('is-peeking');
+      const slot = item.querySelector('.review-peek-scene');
+      if (item.dataset.sceneType !== 'none') slot.innerHTML = '';   // stop + lepas video
+    }
+
+    document.querySelectorAll('.review-item').forEach((item) => {
+      const summary = item.querySelector('summary');
+      item.addEventListener('mouseenter', () => { clearTimeout(timer); timer = setTimeout(() => show(item), 250); });
+      item.addEventListener('mouseleave', () => { clearTimeout(timer); hide(item); });
+      summary.addEventListener('focus', () => { if (summary.matches(':focus-visible')) show(item); });
+      summary.addEventListener('blur', () => hide(item));
+      item.querySelector('details').addEventListener('toggle', (e) => { if (e.target.open) hide(item); });
+      item.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(item); });
+    });
+  })();
+</script>
+
+{% endif %}
+{% endblock %}

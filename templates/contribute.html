@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contribute, Anime Voice Guesser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=Figtree:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+<script src="{{ url_for('static', filename='i18n.js') }}"></script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav aria-label="Main">
+  <a class="logo" href="{{ url_for('pages.index') }}">Anime Voice Guesser</a>
+  <div class="nav-links"></div>
+  <div class="nav-end">
+    <a class="btn btn-sm nav-back" href="{{ url_for('pages.index') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span data-i18n="navBackHome">Kembali ke Beranda</span></a>
+    {% include "_theme_toggle.html" %}
+    {% include "_language_switcher.html" %}
+    {% include "_account.html" %}
+  </div>
+</nav>
+
+<main class="form-wrap" id="main">
+  <div class="section-head">
+    <h2 data-i18n="contribHeading">Tambahkan voice line</h2>
+    <p data-i18n="contribSub">Punya voice line dari VA favoritmu? Kirim ke sini. Setiap kiriman direview dulu sebelum muncul di game.</p>
+  </div>
+
+  {% if not enabled %}
+    <div class="feedback-banner wrong" data-i18n="contribDisabled">Kontribusi belum tersedia saat ini.</div>
+
+  {% elif sent %}
+    <div class="form-card form-sent">
+      <h3 data-i18n="contribSentTitle">Terima kasih!</h3>
+      <p data-i18n="contribSent">Voice line kamu sudah diterima dan sedang menunggu review.</p>
+      <div class="inbox-actions">
+        <a class="btn btn-primary" href="{{ url_for('contribute.form') }}" data-i18n="contribAnother">Kirim lagi</a>
+        <a class="btn" href="{{ url_for('contribute.mine') }}" data-i18n="navMine">Kiriman saya</a>
+      </div>
+    </div>
+
+  {% elif not current_user %}
+    <div class="form-card login-card">
+      {% if auth_status == 'failed' %}
+      <div class="feedback-banner wrong" role="alert" data-i18n="authFailed">Login gagal atau dibatalkan. Coba lagi.</div>
+      {% elif auth_status == 'busy' %}
+      <div class="feedback-banner wrong" role="alert" data-i18n="authBusy">Terlalu banyak percobaan login. Tunggu sebentar.</div>
+      {% endif %}
+      <h3 data-i18n="loginTitle">Masuk dulu untuk berkontribusi</h3>
+      <p data-i18n="loginText">Kami minta login Google supaya setiap kiriman jelas pengirimnya dan bot tidak bisa membanjiri antrean review. Kami hanya menyimpan nama dan email akunmu.</p>
+      <a class="btn btn-primary" href="{{ url_for('auth.google', next=url_for('contribute.form')) }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5M15 12H3M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>
+        <span data-i18n="loginGoogle">Masuk dengan Google</span>
+      </a>
+    </div>
+
+  {% else %}
+    <div class="signed-in">
+      {% if current_user.avatar %}<img class="avatar avatar-img" src="{{ current_user.avatar }}" alt="" width="32" height="32" referrerpolicy="no-referrer">{% else %}<span class="avatar" aria-hidden="true">{{ current_user.name[:2]|upper }}</span>{% endif %}
+      <p class="signed-in-text"><span data-i18n="signedInAs">Masuk sebagai</span> <strong>{{ current_user.name }}</strong>{% if current_user.email %} <span class="signed-in-email">{{ current_user.email }}</span>{% endif %}</p>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ url_for('contribute.form') }}">
+        <button class="btn btn-sm" type="submit" data-i18n="logout">Keluar</button>
+      </form>
+    </div>
+
+    {% if resubmit %}
+    <div class="feedback-banner resubmit-banner" role="status">
+      <div>
+        <strong data-i18n="resubmitTitle">Mengirim ulang voice line yang ditolak</strong>
+        {% if resubmit.review_note %}<p><span data-i18n="inboxReason">Alasan ditolak</span>: {{ resubmit.review_note }}</p>{% endif %}
+        <p data-i18n="resubmitText">Isian dan klip sebelumnya sudah terisi. Perbaiki yang perlu: pakai klip yang tersimpan, potong ulang, atau pilih video baru. Mengirim akan memperbarui kiriman ini.</p>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if errors %}
+    <div class="feedback-banner wrong form-errors" role="alert">
+      <div>
+        <strong data-i18n="contribErrorsTitle">Perbaiki dulu:</strong>
+        <ul>{% for code in errors %}<li data-i18n="{{ code }}">{{ code }}</li>{% endfor %}</ul>
+      </div>
+    </div>
+    {% endif %}
+
+    <form class="form-card" method="post" enctype="multipart/form-data" action="{{ url_for('contribute.submit') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      {% if resubmit %}<input type="hidden" name="resubmit_of" value="{{ resubmit.id }}">{% endif %}
+      <!-- Honeypot: disembunyikan dari manusia, biasanya diisi bot -->
+      <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+      <fieldset>
+        <legend data-i18n="contribSectionVa">Voice actor / actress</legend>
+        <div class="field-row">
+          <label class="field">
+            <span data-i18n="contribVaName">Nama (romaji)</span>
+            <input class="guess-input" name="va_name" list="knownActors" required maxlength="80" value="{{ form.get('va_name', '') }}" placeholder="Saori Hayami">
+          </label>
+          <label class="field">
+            <span data-i18n="contribVaNameJp">Nama Jepang (opsional)</span>
+            <input class="guess-input" name="va_name_jp" maxlength="80" value="{{ form.get('va_name_jp', '') }}" placeholder="早見沙織">
+          </label>
+        </div>
+        <label class="field">
+          <span data-i18n="contribLanguage">Bahasa suara</span>
+          {% set picked = form.get('language', original) %}
+          <select class="guess-input" name="language">
+            {% for lang in languages %}
+            <option value="{{ lang }}"{% if lang == picked %} selected{% endif %}{% if lang == original %} data-i18n="contribLanguageOriginal"{% endif %}>{{ lang }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <p class="field-hint" data-i18n="contribLanguageHint">Pilih bahasa dub-nya kalau voice line ini dari versi dub.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend data-i18n="contribSectionCharacter">Karakter</legend>
+        {# Anime dulu: setelah dipilih, saran nama karakter diambil dari anime itu.
+           Pilihan dari daftar = satu seri yang sama, apa pun ejaan yang diketik. #}
+        <div class="field-row">
+          <div class="field">
+            <span id="animeLabel" data-i18n="contribAnime">Judul anime</span>
+            <div class="combo">
+              <input class="guess-input" id="animeInput" name="anime" required maxlength="80" autocomplete="off"
+                     role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="animeList"
+                     aria-labelledby="animeLabel" aria-describedby="animeHint"
+                     value="{{ form.get('anime', '') }}" placeholder="KonoSuba">
+              <div class="suggestions" id="animeList" role="listbox" aria-labelledby="animeLabel" hidden></div>
+            </div>
+            <input type="hidden" name="anime_id" value="{{ form.get('anime_id', '') }}">
+          </div>
+          <label class="field">
+            <span data-i18n="contribCharacter">Nama karakter</span>
+            <input class="guess-input" name="character" list="knownCharacters" required maxlength="80" autocomplete="off" value="{{ form.get('character', '') }}" placeholder="Kazuma Satou">
+          </label>
+        </div>
+        <p class="field-hint" id="animeHint" data-i18n="contribAnimeHint">Ketik judulnya dalam bentuk apa saja, misalnya KonoSuba atau judul lengkapnya, lalu pilih dari daftar. Dengan begitu semua kiriman tercatat sebagai anime dan karakter yang sama.</p>
+      </fieldset>
+
+      <!-- Dub saja: voice line Jepang dari scene yang sama, supaya di game
+           ganti dub memutar kalimat yang sama persis -->
+      <fieldset id="originalField" hidden>
+        <legend data-i18n="contribSectionOriginal">Scene versi Jepang</legend>
+        <label class="field">
+          <span data-i18n="contribOriginal">Voice line Jepang dari scene yang sama</span>
+          <select class="guess-input" name="original_id" id="originalSelect" data-picked="{{ form.get('original_id', '') }}">
+            <option value="" data-i18n="contribOriginalNone">Tidak ada di daftar</option>
+          </select>
+        </label>
+        <audio id="originalPreview" controls preload="none" hidden></audio>
+        <p class="field-hint" id="originalHint" data-i18n="contribOriginalHint">Dengarkan dan pilih kalimat Jepang yang sama dengan dub-mu. Dengan begitu pemain yang ganti dub di game mendengar kalimat dan scene yang sama.</p>
+        <p class="field-hint" id="originalEmpty" data-i18n="contribOriginalEmpty" hidden>Belum ada voice line Jepang untuk karakter ini. Dub tetap bisa dikirim, tapi belum bisa ditukar langsung di game.</p>
+      </fieldset>
+
+      <!-- Video scene: kontributor hanya mengunggah. Video dari perangkat dipotong
+           di browser (scene mulai di detik voice line, maks. 1 menit) dan audio
+           voice line diambil dari potongan itu. Link CDN diisi admin di database. -->
+      <fieldset>
+        <legend data-i18n="contribSectionVideo">Video scene</legend>
+        {% if resubmit and (resubmit.video_url or resubmit.audio) %}
+        <!-- Kirim ulang: klip yang tersimpan dipakai lagi kalau tidak diganti -->
+        <div class="media-preview stored-clip" id="storedClip"
+             data-video="{{ resubmit.video_url }}" data-audio="{{ resubmit.audio }}"
+             data-audio-seconds="{{ resubmit.duration_sec or '' }}">
+          <p class="media-preview-label" data-i18n="resubmitStored">Klip yang tersimpan. Dipakai lagi kalau tidak kamu ganti.</p>
+          {% if resubmit.video_url %}<video controls preload="metadata" playsinline src="{{ resubmit.video_url }}"></video>{% endif %}
+          {% if resubmit.audio %}<audio controls preload="metadata" src="{{ resubmit.audio }}"></audio>{% endif %}
+          {% if resubmit.video_url %}<button type="button" class="btn btn-sm" id="storedRecut" data-i18n="resubmitRecut">Potong ulang dari klip ini</button>{% endif %}
+        </div>
+        {% endif %}
+        <label class="field">
+          <span data-i18n="{{ 'resubmitNewVideo' if resubmit else 'contribTrimFile' }}">{{ 'Atau ganti dengan video baru' if resubmit else 'Video dari perangkatmu' }}</span>
+          <input class="file-input" type="file" id="trimSource" accept="video/*,.mkv">
+        </label>
+        <p class="field-hint" data-i18n="contribTrimHint">Videonya tidak diunggah utuh. Yang dikirim hanya potongan scene-nya (maks. 1 menit, dikecilkan) dan audio voice line yang diambil dari potongan itu.</p>
+        <p class="media-preview-error" id="trimError" role="alert" hidden></p>
+
+        <div class="trim-editor" id="trimEditor" hidden>
+          <video id="trimVideo" controls playsinline preload="auto"></video>
+          <div class="trim-group" role="group" aria-labelledby="trim-line-title">
+            <p class="trim-title" id="trim-line-title"><span data-i18n="contribTrimLine">Voice line</span> <span class="trim-length mono" data-trim-length="line"></span></p>
+            {% for edge, ekey, elabel in [('start', 'contribTrimStart', 'Mulai'), ('end', 'contribTrimEnd', 'Selesai')] %}
+            <div class="trim-row">
+              <label class="field">
+                <span data-i18n="{{ ekey }}">{{ elabel }}</span>
+                <input class="guess-input mono" data-trim="line-{{ edge }}" inputmode="decimal" autocomplete="off" placeholder="0:00.0">
+              </label>
+              <button type="button" class="btn btn-sm" data-trim-now="line-{{ edge }}" data-i18n="contribTrimSetNow">Pakai posisi sekarang</button>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="trim-group" role="group" aria-labelledby="trim-scene-title">
+            <p class="trim-title" id="trim-scene-title"><span data-i18n="contribTrimScene">Scene</span> <span class="trim-length mono" data-trim-length="scene"></span></p>
+            <div class="field-row">
+              <label class="field">
+                <span data-i18n="contribSceneStart">Scene mulai</span>
+                <input class="guess-input mono" id="sceneStart" readonly tabindex="-1" placeholder="0:00.0">
+              </label>
+              <div class="trim-row">
+                <label class="field">
+                  <span data-i18n="contribSceneEnd">Scene selesai (opsional)</span>
+                  <input class="guess-input mono" data-trim="scene-end" inputmode="decimal" autocomplete="off" placeholder="0:00.0">
+                </label>
+                <button type="button" class="btn btn-sm" data-trim-now="scene-end" data-i18n="contribTrimSetNow">Pakai posisi sekarang</button>
+              </div>
+            </div>
+            <p class="field-hint" data-i18n="contribSceneHint">Scene mulai di detik yang sama dengan voice line, maks. 1 menit. Kosongkan "selesai" kalau scene cukup sampai voice line selesai.</p>
+          </div>
+          <div class="trim-actions">
+            <button type="button" class="btn btn-sm" id="trimPlay" data-i18n="contribTrimPlay">Putar scene</button>
+            <button type="button" class="btn btn-primary btn-sm" id="trimCut" data-i18n="contribTrimCut">Potong dan pakai</button>
+          </div>
+          <div class="trim-progress" id="trimProgress" hidden>
+            <progress max="100" value="0"></progress>
+          </div>
+          <p class="field-note" role="status" aria-live="polite" id="trimStatus"></p>
+        </div>
+
+        <!-- Hasil potongan (diisi alat potong, tidak dipilih manual) -->
+        <input type="file" name="video_file" accept=".mp4,.webm,video/mp4,video/webm" hidden>
+        <input type="file" name="audio_file" accept=".flac,audio/flac" hidden>
+        <div class="media-preview" id="clipPreview" hidden>
+          <p class="media-preview-label" data-i18n="contribClipTaken">Potongan scene dan audio voice line yang akan dikirim</p>
+          <p class="field-hint" id="clipAudioOnly" data-i18n="contribClipAudioOnly" hidden>Hanya audio voice line yang baru. Scene yang tersimpan tetap dipakai.</p>
+          <video controls preload="metadata" playsinline></video>
+          <audio controls preload="metadata"></audio>
+          <button type="button" class="btn btn-sm btn-danger" id="clipClear" data-i18n="contribClearClip">Hapus potongan</button>
+        </div>
+        {% if limits %}<p class="field-hint mono">Clip: up to {{ limits.video_seconds }}s and {{ limits.video_mb }} MB. Voice line: 0.5 to {{ limits.audio_seconds }}s</p>{% endif %}
+
+        <label class="field">
+          <span data-i18n="contribSceneTitle">Judul scene</span>
+          <input class="guess-input" name="scene_title" required maxlength="120" value="{{ form.get('scene_title', '') }}" data-i18n-placeholder="contribSceneTitlePlaceholder" placeholder="Misalnya: Eren bersumpah memusnahkan titan">
+        </label>
+        {% set kind = form.get('source_kind', 'TV') %}
+        <div class="source-row">
+          <label class="field">
+            <span data-i18n="contribSourceKind">Jenis</span>
+            <select class="guess-input" name="source_kind" id="sourceKind">
+              {% for k in source_kinds %}<option value="{{ k }}"{% if k == kind %} selected{% endif %}>{{ k }}</option>{% endfor %}
+            </select>
+          </label>
+          <label class="field" data-source-for="TV">
+            <span data-i18n="contribSeason">Season</span>
+            <input class="guess-input" name="source_season" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="{{ form.get('source_season', '') }}" placeholder="1">
+          </label>
+          <label class="field" data-source-episode>
+            <span data-i18n="contribEpisode">Episode</span>
+            <input class="guess-input" name="source_episode" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="{{ form.get('source_episode', '') }}" placeholder="5">
+          </label>
+          <label class="field">
+            <span data-i18n="contribSourceTime">Waktu</span>
+            <input class="guess-input" name="source_time" required inputmode="numeric" pattern="[0-9:]*" maxlength="8" value="{{ form.get('source_time', '') }}" placeholder="12:34">
+          </label>
+        </div>
+        <p class="field-hint" data-i18n="contribSourceHint">Waktu ditulis jam:menit:detik atau menit:detik, misalnya 12:34. Season hanya untuk TV, dan Movie tidak punya episode.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend data-i18n="contribSectionExtra">Tambahan (opsional)</legend>
+        <label class="field">
+          <span data-i18n="contribTranscript">Transkrip voice line</span>
+          <textarea class="guess-input" name="transcript" rows="2" maxlength="500">{{ form.get('transcript', '') }}</textarea>
+        </label>
+      </fieldset>
+
+      <button class="btn btn-primary form-submit" type="submit" data-i18n="contribSubmit">Kirim untuk direview</button>
+    </form>
+
+    <datalist id="knownActors">{% for n in known.get('actors', []) %}<option value="{{ n }}">{% endfor %}</datalist>
+    <datalist id="knownCharacters">{% for n in known.get('characters', []) %}<option value="{{ n }}">{% endfor %}</datalist>
+
+    <script>
+      // Judul anime: saran dari seri yang sudah ada + MyAnimeList. Memilih saran
+      // menyimpan id-nya (hidden), jadi "KonoSuba" dan judul lengkap = seri yang sama.
+      // Lalu saran nama karakter diambil dari anime itu (MAL: "Kazuma" -> "Kazuma Satou").
+      (function () {
+        const SEARCH_URL = {{ url_for('contribute.anime_search')|tojson }};
+        const CHARS_URL = {{ url_for('contribute.anime_characters')|tojson }};
+        const input = document.getElementById('animeInput');
+        const list = document.getElementById('animeList');
+        if (!input) return;
+        const form = input.form;
+        const animeId = form.elements.anime_id;
+        const charList = document.getElementById('knownCharacters');
+        const baseChars = [...charList.options].map((o) => o.value);
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
+          ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        let results = [], active = -1, request = 0, timer = 0;
+
+        function close() {
+          list.hidden = true;
+          input.setAttribute('aria-expanded', 'false');
+          input.removeAttribute('aria-activedescendant');
+          active = -1;
+        }
+
+        function render() {
+          if (!results.length) { close(); return; }
+          list.innerHTML = results.map((r, i) => `
+            <button type="button" role="option" id="animeOpt${i}" data-i="${i}" tabindex="-1"
+                    aria-selected="${i === active}" class="${i === active ? 'focused' : ''}">
+              <span class="combo-main"><span>${esc(r.label)}</span>${r.detail ? `<span class="jp-hint">${esc(r.detail)}</span>` : ''}</span>
+            </button>`).join('');
+          list.hidden = false;
+          input.setAttribute('aria-expanded', 'true');
+          if (active >= 0) {
+            input.setAttribute('aria-activedescendant', 'animeOpt' + active);
+            list.querySelector('#animeOpt' + active).scrollIntoView({ block: 'nearest' });
+          } else input.removeAttribute('aria-activedescendant');
+        }
+
+        async function search() {
+          const q = input.value.trim();
+          const mine = ++request;
+          if (q.length < 2) { results = []; close(); return; }
+          try {
+            const data = await (await fetch(SEARCH_URL + '?q=' + encodeURIComponent(q))).json();
+            if (mine !== request || document.activeElement !== input) return;
+            results = data.results || [];
+            active = -1;
+            render();
+          } catch (err) { /* saran opsional: mengetik tetap bisa */ }
+        }
+
+        function fill(names) {
+          charList.innerHTML = names.map((n) => `<option value="${esc(n)}">`).join('');
+        }
+
+        async function loadCharacters() {
+          if (!animeId.value) { fill(baseChars); return; }
+          const params = 'anime_id=' + encodeURIComponent(animeId.value);
+          try {
+            const chars = (await (await fetch(CHARS_URL + '?' + params)).json()).characters || [];
+            fill(chars.length ? chars : baseChars);
+          } catch (err) { fill(baseChars); }
+        }
+
+        function pick(r) {
+          input.value = r.label;
+          animeId.value = r.id;
+          close();
+          loadCharacters();
+          input.dispatchEvent(new Event('change'));   // pemilih scene Jepang ikut memuat ulang
+        }
+
+        input.addEventListener('input', () => {
+          animeId.value = '';   // diketik ulang: belum dipilih
+          fill(baseChars);
+          clearTimeout(timer);
+          timer = setTimeout(search, 350);
+        });
+        input.addEventListener('keydown', (e) => {
+          if (list.hidden) { if (e.key === 'ArrowDown' && results.length) { e.preventDefault(); active = 0; render(); } return; }
+          if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, results.length - 1); render(); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); render(); }
+          else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); pick(results[active]); }
+          else if (e.key === 'Escape') { e.preventDefault(); close(); }
+        });
+        list.addEventListener('mousedown', (e) => e.preventDefault());   // fokus tetap di input
+        list.addEventListener('click', (e) => {
+          const b = e.target.closest('button');
+          if (b) pick(results[Number(b.dataset.i)]);
+        });
+        input.addEventListener('blur', () => setTimeout(close, 120));
+        if (animeId.value) loadCharacters();
+      })();
+    </script>
+    <script>
+      // Dub: tampilkan voice line Jepang karakter ini untuk dipilih (scene yang sama)
+      (function () {
+        const ORIGINAL = {{ original|tojson }};
+        const ORIGINALS_URL = {{ url_for('contribute.originals')|tojson }};
+        const form = document.querySelector('form.form-card');
+        const field = document.getElementById('originalField');
+        const select = document.getElementById('originalSelect');
+        const preview = document.getElementById('originalPreview');
+        const hint = document.getElementById('originalHint');
+        const empty = document.getElementById('originalEmpty');
+        const lang = form.elements.language;
+        const character = form.elements.character;
+        const anime = form.elements.anime;
+        let picked = select.dataset.picked || '';
+        let lastKey = null;
+        let request = 0;
+        let audioOf = {};
+
+        function setPreview() {
+          const src = audioOf[select.value] || '';
+          preview.hidden = !src;
+          if (src) preview.src = src; else preview.removeAttribute('src');
+        }
+
+        async function refresh() {
+          const isDub = lang.value !== ORIGINAL;
+          field.hidden = !isDub;
+          const animeId = form.elements.anime_id.value;
+          const key = character.value.trim().toLowerCase() + '|' + anime.value.trim().toLowerCase() + '|' + animeId;
+          if (!isDub || key === lastKey) return;
+          lastKey = key;
+          if (select.value) picked = select.value;
+          select.length = 1;   // keep "not listed"
+          audioOf = {};
+          setPreview();
+          empty.hidden = true;
+          hint.hidden = false;
+          if (!character.value.trim() || !anime.value.trim()) return;
+          const mine = ++request;
+          try {
+            const res = await fetch(ORIGINALS_URL + '?character=' + encodeURIComponent(character.value.trim())
+              + '&anime=' + encodeURIComponent(anime.value.trim()) + '&anime_id=' + encodeURIComponent(animeId));
+            const lines = (await res.json()).lines || [];
+            if (mine !== request) return;
+            lines.forEach((line) => {
+              const opt = new Option(line.label, line.id);
+              select.add(opt);
+              audioOf[line.id] = line.audio;
+            });
+            if (lines.some((l) => l.id === picked)) select.value = picked;
+            empty.hidden = lines.length > 0;
+            hint.hidden = lines.length === 0;
+            setPreview();
+          } catch (err) {
+            console.error('Failed to load Japanese lines', err);
+          }
+        }
+
+        let timer = 0;
+        const soon = () => { clearTimeout(timer); timer = setTimeout(refresh, 350); };
+        lang.addEventListener('change', () => { lastKey = null; refresh(); });
+        character.addEventListener('input', soon);
+        anime.addEventListener('input', soon);
+        character.addEventListener('change', refresh);
+        anime.addEventListener('change', refresh);
+        select.addEventListener('change', () => { picked = select.value; setPreview(); });
+        refresh();
+      })();
+    </script>
+    <script>
+      // Jenis tayangan: season hanya untuk TV, Movie tanpa episode
+      (function () {
+        const kind = document.getElementById('sourceKind');
+        if (!kind) return;
+        const season = document.querySelector('[data-source-for="TV"]');
+        const episode = document.querySelector('[data-source-episode]');
+        const sync = () => {
+          season.hidden = kind.value !== 'TV';
+          episode.hidden = kind.value === 'Movie';
+        };
+        kind.addEventListener('change', sync);
+        sync();
+      })();
+    </script>
+    <script src="{{ url_for('static', filename='flac.js') }}"></script>
+    <script src="{{ url_for('static', filename='trimmer.js') }}"></script>
+  {% endif %}
+</main>
+
+{% with compact=True %}{% include "_footer.html" %}{% endwith %}
+
+</body>
+</html>

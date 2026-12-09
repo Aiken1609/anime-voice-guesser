@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guess, Anime Voice Guesser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=Figtree:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+<script src="{{ url_for('static', filename='i18n.js') }}"></script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+<script src="{{ url_for('static', filename='va-card.js') }}" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav aria-label="Main">
+  <a class="logo" href="{{ url_for('pages.index') }}">Anime Voice Guesser</a>
+  <div class="nav-links">
+    <span class="mode-label" id="navMode">Infinity</span>
+  </div>
+  <div class="nav-end">
+    <a class="btn btn-sm nav-back" href="{{ url_for('pages.index') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span data-i18n="navBackHome">Kembali ke beranda</span></a>
+    {% include "_theme_toggle.html" %}
+    {% include "_language_switcher.html" %}
+    {% include "_account.html" %}
+  </div>
+</nav>
+
+<main class="game-wrap" id="main">
+
+  <div class="game-topbar">
+    <span class="mode-label"><span data-i18n="modeWord">Mode</span> <strong id="modeLabel">Infinity</strong></span>
+    <span class="q-count" id="qCount" aria-live="polite">Soal 1</span>
+  </div>
+
+  <div class="question-card" id="questionCard">
+
+    <div class="question-card-inner">
+      <div class="player-top">
+        <h1 class="player-title" id="listenPrompt" data-i18n="listenPrompt">Dengarkan suaranya, lalu tebak aktornya</h1>
+        <div class="rec-badge"><span id="sampleBadge">Sampel 1 / 5</span></div>
+      </div>
+
+      <div class="waveform-wrap">
+        <div class="waveform" id="waveform" aria-hidden="true"></div>
+        <!-- Hilang selama audio diputar, muncul lagi saat berhenti -->
+        <button type="button" class="play-btn" id="playBtn" data-i18n-aria-label="playVoice" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg></button>
+      </div>
+
+      <div class="sample-track-line"><div class="sample-track-fill" id="sampleFill" style="width:20%"></div></div>
+      <div class="sample-track" id="sampleTrack"></div>
+
+      <div class="player-bottom">
+        <div class="guess-box">
+          <input type="text" class="guess-input" id="guessInput" data-i18n-placeholder="searchPlaceholder" placeholder="Search voice actor..." autocomplete="off" aria-label="Your answer">
+          <div class="suggestions" id="suggestions" hidden></div>
+        </div>
+        <button class="btn" id="playSampleBtn" data-i18n="nextSample">Dengar lebih lama</button>
+        <button class="btn btn-primary" id="submitBtn" data-i18n="submitAnswer">Kirim jawaban</button>
+        <button class="btn btn-stop" id="stopBtn" data-i18n="stopGame" hidden>Berhenti main</button>
+      </div>
+
+      <div class="feedback-banner" id="feedbackBanner" aria-live="polite" hidden></div>
+      <div class="result-scene" id="resultScene" hidden></div>
+
+      <div class="game-actions" id="gameActions" hidden></div>
+
+      <!-- Tebak karakter: ganti ke dub lain kapan saja (tetap terlihat setelah menjawab) -->
+      <label class="voice-switch" id="voiceSwitch" hidden>
+        <span data-i18n="voiceLangLabel">Suara</span>
+        <select class="guess-input" id="voiceSelect" aria-describedby="voiceNote"></select>
+        <span class="sr-only" id="voiceNote" data-i18n="voiceSwitchNote"></span>
+      </label>
+      <p class="voice-scene-note" id="voiceSceneNote" role="status" hidden></p>
+    </div>
+  </div>
+
+  <div class="stat-strip">
+    <div><span data-i18n="scoreLabel">Skor</span><strong id="statScore">0</strong></div>
+    <div><span data-i18n="streakLabel">Streak</span><strong id="statStreak">0</strong></div>
+    <div id="wrongStat"><span data-i18n="wrongLabel">Salah</span><strong id="statWrong">0 / 5</strong></div>
+    <div><span data-i18n="samplesUsedLabel">Sampel dipakai</span><strong id="statSamples">–</strong></div>
+  </div>
+
+</main>
+
+<!-- Selesai Infinity: pemain memilih sendiri, skor masuk leaderboard publik atau tidak -->
+<dialog id="saveScore" class="modes-dialog score-dialog" aria-labelledby="saveScoreHeading">
+  <form method="dialog" id="saveScoreForm">
+    <h2 id="saveScoreHeading" data-i18n="saveScoreHeading">Simpan skor ke leaderboard?</h2>
+    <dl class="summary-figures">
+      <div><dt data-i18n="finalScoreLabel">Skor akhir</dt><dd id="saveScoreValue">0</dd></div>
+      <div><dt data-i18n="bestStreakLabel">Streak terbaik</dt><dd id="saveStreakValue">0</dd></div>
+    </dl>
+    <p class="score-dialog-note" id="saveScoreBoard"></p>
+    {% if current_user %}
+    <p class="score-dialog-note"><span data-i18n="saveScoreAs">Skor akan tampil publik dengan nama akunmu:</span>
+      <strong>{{ current_user.name or current_user.email.split('@')[0] }}</strong></p>
+    {% else %}
+    <label class="score-dialog-field">
+      <span data-i18n="saveScoreName">Nama yang tampil di leaderboard</span>
+      <input type="text" id="saveScoreName" class="guess-input" maxlength="24" autocomplete="nickname"
+             data-i18n-placeholder="saveScoreNamePlaceholder" placeholder="Anonymous">
+    </label>
+    <p class="score-dialog-note" data-i18n="saveScoreGuestNote">Kosongkan untuk tampil sebagai Anonymous.</p>
+    {% endif %}
+    <p class="score-dialog-error" id="saveScoreError" role="alert" hidden data-i18n="saveScoreError">Skor gagal disimpan. Coba lagi.</p>
+    <div class="score-dialog-actions">
+      <button type="submit" value="skip" class="btn" data-i18n="saveScoreSkip">Jangan simpan</button>
+      <button type="submit" value="save" class="btn btn-primary" id="saveScoreBtn" data-i18n="saveScoreSave">Simpan ke leaderboard</button>
+    </div>
+  </form>
+</dialog>
+
+{% with compact=True %}{% include "_footer.html" %}{% endwith %}
+
+<script>
+  /* ---------------- Mode (rendered by Flask, still readable from the URL) ---------------- */
+  // gameType: 'character' = tebak karakter, 'actor' = tebak voice actor
+  const gameType = {{ game_type|tojson }};
+  const mode = {{ mode|tojson }};
+  const IS_CHARACTER = gameType === 'character';
+  const TOTAL_ROUNDS = mode === 'classic' ? 10 : Infinity;
+  // Bahasa suara: tebak VA = dipilih sebelum main (URL); tebak karakter = bisa diganti di sini
+  const ORIGINAL = {{ original|tojson }};
+  const ACTOR_LANGUAGE = {{ language|tojson }};
+  const ALL_LANGUAGES = {{ all_languages|list|tojson }};   // semua bahasa MyAnimeList
+  const VOICE_KEY = 'avg-voice-lang';
+
+  // Prompt & placeholder ikut jenis tebakan (diterjemahkan otomatis oleh i18n.js)
+  document.getElementById('listenPrompt').dataset.i18n =
+    IS_CHARACTER ? 'listenPromptCharacter' : 'listenPrompt';
+  document.getElementById('guessInput').dataset.i18nPlaceholder =
+    IS_CHARACTER ? 'searchPlaceholderCharacter' : 'searchPlaceholder';
+  // Petunjuk: tebak karakter = dengar lebih lama, tebak VA = sampel lain
+  document.getElementById('playSampleBtn').dataset.i18n =
+    IS_CHARACTER ? 'nextSample' : 'anotherSample';
+
+  // Teks dari database (nanti juga dari kiriman publik) wajib di-escape
+  function esc(value){
+    return String(value ?? '').replace(/[&<>"']/g, (c) =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  const answerOf = (q) => IS_CHARACTER ? q.character : q.actor;
+  // Nama VA: link ke blog pribadi kalau ada (hanya https), dengan animasi garis bawah
+  function vaNameHtml(name, blog){
+    if(!blog || !/^https:\/\//.test(blog)) return esc(name);
+    return `<a class="va-name-link" href="${esc(blog)}" target="_blank" rel="noopener noreferrer">${esc(name)}<span class="sr-only">${esc(t('vaBlogLink'))}</span></a>`;
+  }
+
+  /* ---------------- Data soal (fetched from Flask backend) ---------------- */
+  let QUESTIONS = [];
+  let ALL_QUESTIONS = [];   // tebak karakter: semua bahasa, QUESTIONS = bahasa yang dipilih
+  let LANGUAGES = [];
+  let voiceLang = ORIGINAL;
+  let NAME_POOL = [];
+  let MULT = [1.0, 0.9, 0.8, 0.7, 0.6];
+  // Tahap n memutar STAGES[n-1] x durasi voice line (minimal MIN_STAGE_SECONDS)
+  let STAGES = [0.10, 0.25, 0.45, 0.70, 1.00];
+  let MIN_STAGE_SECONDS = 1;
+  let dataReady = false;
+
+  function shuffle(list){
+    for(let i = list.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  }
+
+  async function loadQuestions(){
+    try{
+      const res = await fetch('/api/questions?type=' + encodeURIComponent(gameType)
+        + '&lang=' + encodeURIComponent(ACTOR_LANGUAGE));
+      const payload = await res.json();
+      ALL_QUESTIONS = payload.questions || [];
+      LANGUAGES = payload.languages || [];
+      if(IS_CHARACTER){
+        const saved = localStorage.getItem(VOICE_KEY);
+        voiceLang = LANGUAGES.includes(saved) ? saved : ORIGINAL;
+        QUESTIONS = shuffle(ALL_QUESTIONS.filter((q) => q.language === voiceLang));
+        if(!QUESTIONS.length && ALL_QUESTIONS.length){   // tidak ada versi Jepang sama sekali
+          voiceLang = LANGUAGES[0];
+          QUESTIONS = shuffle(ALL_QUESTIONS.filter((q) => q.language === voiceLang));
+        }
+        renderVoiceSelect();
+      } else {
+        QUESTIONS = shuffle(ALL_QUESTIONS);
+      }
+      MULT = payload.multipliers || MULT;
+      STAGES = payload.stages || STAGES;
+      MIN_STAGE_SECONDS = payload.minStageSeconds ?? MIN_STAGE_SECONDS;
+      // Semua karakter / VA yang disetujui: [{name, hint}], hint = anime / nama Jepang
+      NAME_POOL = payload.names || [];
+    } catch(err){
+      console.error('Failed to load questions from backend', err);
+      QUESTIONS = [];
+    }
+    dataReady = true;
+    renderWaveform();
+    loadAudio();
+    updateQCount();
+    if(QUESTIONS.length === 0){
+      els.feedback.hidden = false;
+      els.feedback.className = 'feedback-banner wrong';
+      els.feedback.textContent = t('noQuestions');
+    }
+  }
+
+  /* ---------------- State ---------------- */
+  let qIndex = 0;
+  let round = 1;
+  let sampleCount = 1;
+  let score = 0;
+  let streak = 0;
+  let bestStreak = 0;
+  let wrongCount = 0;
+  const MAX_WRONG = 5;
+  let answered = false;
+  let gameOver = false;
+  let selectedSample = 1;
+  let lastIsCorrect = null;
+  let lastEndReason = null;
+  let scoreSubmitted = false;
+  let saveAsked = false;      // modal simpan skor sudah muncul untuk game ini
+  // Dua pemutar: corsAudio lewat Web Audio (waveform bisa membaca nadanya),
+  // plainAudio untuk link CDN yang tidak mengizinkan CORS (waveform berdenyut saja).
+  const corsAudio = makeAudio(true);
+  const plainAudio = makeAudio(false);
+  const noCors = new Set();   // src yang gagal dimuat dengan CORS
+  let audio = corsAudio;
+  let lastPlay = null;        // {n, at}: diputar ulang kalau src ternyata tanpa CORS
+  let replayStage = 0;        // tahap yang diputar begitu plainAudio siap
+  let audioDuration = 0;   // detik, dibaca dari metadata file audio
+  let stopTimer = null;
+
+  /* ---------------- Elements ---------------- */
+  const els = {
+    modeLabel: document.getElementById('modeLabel'),
+    navMode: document.getElementById('navMode'),
+    qCount: document.getElementById('qCount'),
+    card: document.getElementById('questionCard'),
+    waveform: document.getElementById('waveform'),
+    resultScene: document.getElementById('resultScene'),
+    sampleBadge: document.getElementById('sampleBadge'),
+    sampleFill: document.getElementById('sampleFill'),
+    sampleTrack: document.getElementById('sampleTrack'),
+    guessInput: document.getElementById('guessInput'),
+    suggestions: document.getElementById('suggestions'),
+    playBtn: document.getElementById('playBtn'),
+    playSampleBtn: document.getElementById('playSampleBtn'),
+    submitBtn: document.getElementById('submitBtn'),
+    stopBtn: document.getElementById('stopBtn'),
+    feedback: document.getElementById('feedbackBanner'),
+    actions: document.getElementById('gameActions'),
+    statScore: document.getElementById('statScore'),
+    statStreak: document.getElementById('statStreak'),
+    statWrong: document.getElementById('statWrong'),
+    wrongStat: document.getElementById('wrongStat'),
+    statSamples: document.getElementById('statSamples'),
+  };
+
+  function langName(lang){
+    return lang === ORIGINAL ? t('voiceOriginal') : `${lang} ${t('voiceDub')}`;
+  }
+
+  function refreshModeLabels(){
+    const shortKey = mode === 'classic' ? 'modeClassicShort' : 'modeInfinityShort';
+    const typeKey = IS_CHARACTER ? 'typeCharacterShort' : 'typeActorShort';
+    const dub = !IS_CHARACTER && ACTOR_LANGUAGE !== ORIGINAL ? langName(ACTOR_LANGUAGE) : '';
+    els.modeLabel.innerHTML = `<span class="chip chip-lit">${esc(t(typeKey))}</span><span class="chip">${esc(t(shortKey))}</span>`
+      + (dub ? `<span class="chip">${esc(dub)}</span>` : '');
+    els.navMode.textContent = `${t(typeKey)}, ${t(shortKey)}` + (dub ? `, ${dub}` : '');
+  }
+
+  /* ---------------- Ganti suara (tebak karakter saja) ---------------- */
+  function renderVoiceSelect(){
+    const wrap = document.getElementById('voiceSwitch');
+    const select = document.getElementById('voiceSelect');
+    // Selalu tampil (infinity & klasik); bahasa tanpa voice line terlihat tapi tidak bisa dipilih
+    wrap.hidden = !IS_CHARACTER;
+    select.innerHTML = ALL_LANGUAGES.map((lang) => {
+      const ready = LANGUAGES.includes(lang);
+      const label = ready ? langName(lang) : `${langName(lang)} (${t('voiceDubEmpty')})`;
+      return `<option value="${esc(lang)}"${lang === voiceLang ? ' selected' : ''}${ready ? '' : ' disabled'}>${esc(label)}</option>`;
+    }).join('');
+  }
+
+  // Satu scene = voice line Jepang + semua dub yang menunjuk ke sana (originalId)
+  const sceneKey = (q) => q.originalId || q.id;
+
+  // Soal berikutnya diambil dari bahasa baru. Soal yang sedang jalan hanya ditukar
+  // kalau scene yang sama punya versi bahasa itu (kalimat yang sama persis);
+  // kalau belum ada, soal ini tetap di suara lama dan pemain diberi tahu.
+  function switchVoice(lang){
+    voiceLang = lang;
+    localStorage.setItem(VOICE_KEY, lang);
+    const current = currentQuestion();
+    let pool = shuffle(ALL_QUESTIONS.filter((q) => q.language === lang));
+    let keep = current;
+    let noSameScene = false;
+    if(current && current.language !== lang){
+      const twin = current.id ? pool.find((q) => sceneKey(q) === sceneKey(current)) : null;
+      if(!answered && !gameOver){
+        keep = twin || current;
+        noSameScene = !twin;
+      } else if(!els.feedback.hidden){
+        // Sudah dijawab: hasil (VA + preview scene) ikut ganti ke dub scene yang sama
+        if(twin){ keep = twin; showFeedback(lastIsCorrect, twin); }
+        else noSameScene = true;
+      }
+    }
+    if(keep) pool = [keep, ...pool.filter((q) => q !== keep)];
+    QUESTIONS = pool;
+    qIndex = 0;
+    if(keep !== current) loadAudio();
+    showVoiceNote(noSameScene ? t('voiceNoSameScene', {lang: langName(lang)}) : '');
+  }
+
+  function showVoiceNote(text){
+    const note = document.getElementById('voiceSceneNote');
+    note.textContent = text;
+    note.hidden = !text;
+  }
+  document.getElementById('voiceSelect').addEventListener('change', (e) => switchVoice(e.target.value));
+  refreshModeLabels();
+
+  // Tombol berhenti hanya relevan di mode infinity
+  if(mode === 'infinity'){
+    els.stopBtn.hidden = false;
+  } else {
+    els.wrongStat.hidden = true;
+  }
+
+  /* ---------------- Waveform: bereaksi ke nada audio ---------------- */
+  const BAR_COUNT = 34;
+  const VOICE_TOP_HZ = 3500;   // energi suara manusia hampir semuanya di bawah ini
+  const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let audioCtx = null;
+  let analyser = null;
+  let freqData = null;
+  let vizFrame = 0;
+
+  function renderWaveform(){
+    els.waveform.innerHTML = '';
+    for(let i = 0; i < BAR_COUNT; i++){
+      const bar = document.createElement('span');
+      bar.style.setProperty('--rest', (0.2 + Math.random() * 0.5).toFixed(2));
+      bar.style.animationDelay = (i*0.045)+'s';
+      bar.style.animationDuration = (1.1 + (i%5)*0.15)+'s';
+      els.waveform.appendChild(bar);
+    }
+  }
+
+  // Dibuat saat klik pertama (browser hanya mengizinkan audio setelah interaksi)
+  function ensureAnalyser(){
+    if(audioCtx){
+      if(audioCtx.state === 'suspended') audioCtx.resume();
+      return;
+    }
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if(!Ctx) return;
+    try{
+      audioCtx = new Ctx();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.78;
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      audioCtx.createMediaElementSource(corsAudio).connect(analyser);
+      analyser.connect(audioCtx.destination);
+    } catch(err){
+      analyser = null;
+    }
+  }
+
+  function startViz(){
+    cancelAnimationFrame(vizFrame);
+    const live = analyser && audio === corsAudio;
+    // Tanpa analyser: denyut biasa (dimatikan kalau pemain memilih kurangi gerak).
+    // Bar yang mengikuti suara tetap jalan: hanya muncul setelah pemain menekan play.
+    els.waveform.classList.toggle('pulse', !live && !REDUCED_MOTION.matches);
+    if(!live) return;
+    const bars = els.waveform.children;
+    const half = (bars.length - 1) / 2;
+    const hzPerBin = audioCtx.sampleRate / analyser.fftSize;
+    const topBin = Math.min(freqData.length - 1, Math.round(VOICE_TOP_HZ / hzPerBin));
+    const frame = () => {
+      analyser.getByteFrequencyData(freqData);
+      // Simetris: tengah = nada rendah, makin ke tepi makin tinggi
+      for(let i = 0; i < bars.length; i++){
+        const bin = 1 + Math.round(Math.abs(i - half) / half * (topBin - 1));
+        bars[i].style.transform = `scaleY(${(0.06 + 0.94 * freqData[bin] / 255).toFixed(3)})`;
+      }
+      vizFrame = requestAnimationFrame(frame);
+    };
+    frame();
+  }
+
+  function stopViz(){
+    cancelAnimationFrame(vizFrame);
+    els.waveform.classList.remove('pulse');
+    for(const bar of els.waveform.children) bar.style.transform = '';
+  }
+
+  /* ---------------- Tahap petunjuk ----------------
+     Tebak karakter: 1 voice line, tahap n memutar sebagian (persentase) durasinya.
+     Tebak VA: tahap n = sampel ke-n (voice line lain dari VA yang sama), diputar penuh.
+  ------------------------------------------------ */
+  function currentQuestion(){ return QUESTIONS[qIndex]; }
+
+  function stageCount(){
+    const q = currentQuestion();
+    if(!q || IS_CHARACTER) return STAGES.length;
+    return Math.max(1, q.samples.length);
+  }
+
+  // URL audio yang diputar di tahap n
+  function clipFor(n){
+    const q = currentQuestion();
+    if(!q) return '';
+    return IS_CHARACTER ? q.audio : ((q.samples[n - 1] || {}).audio || '');
+  }
+
+  // Tebak karakter: lama putar tahap n (detik); null kalau durasi belum diketahui.
+  function stageSeconds(n){
+    if(!IS_CHARACTER || !audioDuration) return null;
+    return Math.min(audioDuration, Math.max(MIN_STAGE_SECONDS, audioDuration * STAGES[n - 1]));
+  }
+
+  function canPlay(n){
+    return IS_CHARACTER ? Boolean(stageSeconds(n)) : Boolean(clipFor(n));
+  }
+
+  /* ---------------- Sample track render ---------------- */
+  function renderSampleTrack(){
+    const total = stageCount();
+    els.sampleTrack.innerHTML = '';
+    MULT.slice(0, total).forEach((m,i)=>{
+      const unlocked = i < sampleCount;
+      const tick = document.createElement('button');
+      tick.type = 'button';
+      tick.className =
+        'sample-tick' +
+        (unlocked ? ' active' : ' locked') +
+        (selectedSample === i + 1 ? ' selected' : '');
+      tick.disabled = !unlocked || answered;
+      const secs = stageSeconds(i + 1);
+      const label = secs ? secs.toFixed(1) + 's' : i + 1;
+      tick.innerHTML = `<div class="num">${label}</div><div class="mult">${unlocked ? m.toFixed(1)+'×' : t("locked")}</div>`;
+      tick.addEventListener('click', ()=>selectSample(i + 1));
+      els.sampleTrack.appendChild(tick);
+    });
+    // Berhenti tepat di titik tahap yang sudah terbuka (titik ada di tengah tiap kolom)
+    els.sampleFill.style.width = (sampleCount - 0.5) / total * 100 + '%';
+    const secs = stageSeconds(selectedSample);
+    els.sampleBadge.textContent = IS_CHARACTER
+      ? `${t("stage")} ${selectedSample} / ${total}` + (secs ? ` (${secs.toFixed(1)}s)` : '')
+      : `${t("sample")} ${selectedSample} / ${total}`;
+    els.playBtn.disabled = !canPlay(selectedSample);
+    els.playSampleBtn.disabled = answered || sampleCount >= total;
+  }
+
+  function selectSample(n){
+    if(answered || n > sampleCount) return;
+    selectedSample = n;
+    renderSampleTrack();
+    playStage(n);
+  }
+
+  /* ---------------- Pemutar audio ---------------- */
+  function stopAudio(){
+    clearTimeout(stopTimer);
+    audio.pause();
+    stopViz();
+    els.waveform.classList.add('paused');
+    els.playBtn.hidden = false;
+  }
+
+  function makeAudio(cors){
+    const el = new Audio();
+    el.preload = 'auto';
+    if(cors) el.crossOrigin = 'anonymous';
+    el.addEventListener('loadedmetadata', onAudioMeta);
+    el.addEventListener('ended', (e) => { if(e.target === audio) stopAudio(); });
+    if(cors) el.addEventListener('error', onCorsError);
+    return el;
+  }
+
+  // Link CDN tanpa header CORS: putar lewat plainAudio (suara tetap keluar)
+  function onCorsError(){
+    const src = corsAudio.getAttribute('src');
+    if(!src || audio !== corsAudio) return;
+    noCors.add(src);
+    replayStage = lastPlay && Date.now() - lastPlay.at < 8000 ? lastPlay.n : 0;
+    setSource(src);
+    renderSampleTrack();
+  }
+
+  function setSource(src){
+    const el = src && noCors.has(src) ? plainAudio : corsAudio;
+    if(el !== audio){ audio.pause(); audio = el; }
+    if((audio.getAttribute('src') || '') === src) return;
+    audioDuration = 0;
+    if(src) audio.src = src; else audio.removeAttribute('src');
+    audio.load();
+  }
+
+  let playToken = 0;   // hanya pemutaran terakhir yang boleh mengatur timer / berhenti
+
+  function playStage(n){
+    if(answered || !canPlay(n)) return;
+    const token = ++playToken;
+    stopAudio();
+    ensureAnalyser();
+    lastPlay = { n, at: Date.now() };
+    setSource(clipFor(n));   // tebak VA: tiap sampel file berbeda
+    audio.currentTime = 0;
+    els.waveform.classList.remove('paused');
+    els.playBtn.hidden = true;
+    audio.play()
+      .then(() => {
+        if(token !== playToken) return;
+        lastPlay = null;
+        startViz();
+        // Tebak karakter: berhenti di batas tahap. Tebak VA: putar sampai habis.
+        if(IS_CHARACTER) stopTimer = setTimeout(stopAudio, stageSeconds(n) * 1000);
+      })
+      .catch(() => { if(token === playToken) stopAudio(); });
+  }
+
+  function loadAudio(){
+    stopAudio();
+    setSource(clipFor(1));
+    renderSampleTrack();
+  }
+
+  function onAudioMeta(e){
+    if(e.target !== audio) return;
+    // Durasi dari server (diukur saat upload) lebih bisa dipercaya; fallback ke browser
+    const q = currentQuestion();
+    audioDuration = (IS_CHARACTER && q && q.duration)
+      || (Number.isFinite(audio.duration) ? audio.duration : 0);
+    renderSampleTrack();
+    if(replayStage){ const n = replayStage; replayStage = 0; playStage(n); }
+  }
+  els.waveform.classList.add('paused');
+
+  function updateQCount(){
+    els.qCount.textContent = mode === 'classic' ? `${t("questionLabel")} ${round} / 10` : `${t("questionLabel")} ${round}`;
+  }
+
+  /* ---------------- Petunjuk berikutnya ---------------- */
+  els.playSampleBtn.addEventListener('click', ()=>{
+    if(answered || sampleCount >= stageCount()) return;
+    sampleCount += 1;
+    selectedSample = sampleCount;
+    renderWaveform();
+    renderSampleTrack();
+    playStage(sampleCount);
+  });
+
+  els.playBtn.addEventListener('click', ()=>{
+    if(answered) return;
+    playStage(selectedSample);
+  });
+
+  /* ---------------- Autocomplete ---------------- */
+  const MAX_SUGGESTIONS = 6;
+  let activeSuggestion = -1;   // index yang disorot keyboard (-1 = tidak ada)
+
+  function hideSuggestions(){
+    els.suggestions.hidden = true;
+    activeSuggestion = -1;
+  }
+
+  function pickSuggestion(name){
+    els.guessInput.value = name;
+    hideSuggestions();
+    els.guessInput.focus();
+  }
+
+  function highlightSuggestion(index){
+    const items = els.suggestions.querySelectorAll('button');
+    if(!items.length) return;
+    activeSuggestion = (index + items.length) % items.length;
+    items.forEach((b, i) => b.classList.toggle('focused', i === activeSuggestion));
+    items[activeSuggestion].scrollIntoView({block: 'nearest'});
+  }
+
+  // Cocokkan dengan nama atau petunjuknya (anime / nama Jepang); yang diawali
+  // teks ketikan ditaruh paling atas.
+  function findMatches(text){
+    const val = text.trim().toLowerCase();
+    if(!val) return [];
+    return NAME_POOL
+      .filter(e => e.name.toLowerCase().includes(val) || (e.hint || '').toLowerCase().includes(val))
+      .sort((a, b) => Number(!a.name.toLowerCase().startsWith(val)) - Number(!b.name.toLowerCase().startsWith(val)))
+      .slice(0, MAX_SUGGESTIONS);
+  }
+
+  els.guessInput.addEventListener('input', ()=>{
+    const matches = findMatches(els.guessInput.value);
+    els.suggestions.innerHTML = '';
+    activeSuggestion = -1;
+    if(matches.length === 0){ hideSuggestions(); return; }
+    matches.forEach(entry=>{
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = entry.name;
+      if(entry.hint){
+        const hint = document.createElement('span');
+        hint.className = 'jp-hint';
+        hint.textContent = entry.hint;
+        b.appendChild(hint);
+      }
+      // mousedown (bukan click) supaya tidak kalah cepat dengan blur input
+      b.addEventListener('mousedown', (e)=>{ e.preventDefault(); pickSuggestion(entry.name); });
+      els.suggestions.appendChild(b);
+    });
+    els.suggestions.hidden = false;
+  });
+
+  document.addEventListener('click', (e)=>{
+    if(!els.suggestions.contains(e.target) && e.target !== els.guessInput) hideSuggestions();
+  });
+
+  els.guessInput.addEventListener('keydown', (e)=>{
+    const open = !els.suggestions.hidden;
+    if(e.key === 'ArrowDown' && open){ e.preventDefault(); highlightSuggestion(activeSuggestion + 1); }
+    else if(e.key === 'ArrowUp' && open){ e.preventDefault(); highlightSuggestion(activeSuggestion - 1); }
+    else if(e.key === 'Escape'){ hideSuggestions(); }
+    else if(e.key === 'Enter'){
+      e.preventDefault();
+      const items = els.suggestions.querySelectorAll('button');
+      if(open && activeSuggestion >= 0 && items[activeSuggestion]){
+        pickSuggestion(items[activeSuggestion].firstChild.textContent);
+      } else {
+        submitGuess();
+      }
+    }
+  });
+
+  /* ---------------- Berhenti main (mode infinity) ---------------- */
+  els.stopBtn.addEventListener('click', ()=>{
+    if(gameOver) return;
+    lockControls();
+    els.suggestions.hidden = true;
+    els.feedback.hidden = true;
+    endGame('stopped');
+  });
+
+  /* ---------------- Submit & scoring ---------------- */
+  els.submitBtn.addEventListener('click', submitGuess);
+
+  function lockControls(){
+    answered = true;
+    stopAudio();
+    els.guessInput.disabled = true;
+    els.playSampleBtn.disabled = true;
+    els.submitBtn.disabled = true;
+    if(mode === 'infinity') els.stopBtn.disabled = true;
+  }
+
+  function submitGuess(){
+    if(answered || els.guessInput.disabled) return;
+    const q = QUESTIONS[qIndex];
+    if(!q) return;
+    const guess = els.guessInput.value.trim().toLowerCase();
+    if(!guess) { els.guessInput.focus(); return; }
+
+    lockControls();
+    els.suggestions.hidden = true;
+
+    const isCorrect = guess === answerOf(q).toLowerCase();
+    lastIsCorrect = isCorrect;
+
+    if(isCorrect){
+      streak += 1;
+      bestStreak = Math.max(bestStreak, streak);
+      score += Math.round(100 * MULT[sampleCount-1]);
+    } else {
+      streak = 0;
+      wrongCount += 1;
+    }
+
+    els.statScore.textContent = score;
+    els.statStreak.textContent = streak;
+    els.statSamples.textContent = sampleCount + ' / ' + stageCount();
+    if(mode === 'infinity') els.statWrong.textContent = wrongCount + ' / ' + MAX_WRONG;
+    else els.statWrong.textContent = wrongCount;
+
+    showFeedback(isCorrect, q);
+
+    const finishedInfinity = mode === 'infinity' && wrongCount >= MAX_WRONG;
+    const finishedClassic = mode === 'classic' && round >= 10;
+
+    if(finishedInfinity){
+      endGame('wrong-limit');
+    } else if(finishedClassic){
+      endGame('classic-done');
+    } else {
+      showNextButton();
+    }
+  }
+
+  function vaCardHtml(q, label){
+    if(label && q.language && q.language !== ORIGINAL) label += ` (${esc(langName(q.language))})`;
+    // Hover / focus the photo: profile card (static/va-card.js). Roles: the one just
+    // heard first, then the VA's other characters.
+    const heard = IS_CHARACTER ? [[q.character, q.anime]]
+      : q.samples.slice(0, sampleCount).map((s) => [s.character, s.anime]);
+    const cardRoles = [...heard, ...q.roles].slice(0, 3);
+    const avatar = `<span class="va-hover" tabindex="0" data-va-card data-va-name="${esc(q.actor)}" data-va-jp="${esc(q.jp)}" data-va-image="${esc(q.actorImage)}" data-va-initials="${esc(q.initials)}" data-va-lang="${esc(q.language || ORIGINAL)}" data-va-roles="${esc(JSON.stringify(cardRoles))}">`
+      + (q.actorImage
+        ? `<img class="reveal-avatar reveal-avatar-img" src="${esc(q.actorImage)}" alt="${esc(q.actor)}">`
+        : `<div class="reveal-avatar">${esc(q.initials)}</div>`)
+      + `</span>`;
+    return `
+      <div class="result-va">
+        ${avatar}
+        <div>
+          ${label ? `<div class="result-va-label">${label}</div>` : ''}
+          <div class="result-va-name">${vaNameHtml(q.actor, q.actorBlog)}</div>
+          <div class="jp mono">${esc(q.jp)}</div>
+        </div>
+      </div>`;
+  }
+
+  function showFeedback(isCorrect, q){
+    // Setelah submit, seluruh area soal disembunyikan.
+    els.card.classList.add('answered');
+
+    els.feedback.hidden = false;
+    els.feedback.className = 'feedback-banner ' + (isCorrect ? 'correct' : 'wrong');
+
+    const rolesHtml = q.roles.map(([c,a])=>
+      `<div class="role"><span class="char">${esc(c)}</span><span>${esc(a)}</span></div>`
+    ).join('');
+
+    // Tebak VA: sampel yang sudah didengar = karakter-karakter yang disuarakan VA ini
+    const heardHtml = IS_CHARACTER ? '' : q.samples.slice(0, sampleCount).map((smp)=>
+      `<div class="role"><span class="char">${esc(smp.character)}</span><span>${esc(smp.anime)}</span></div>`
+    ).join('');
+
+    // Tebak karakter: jawaban = karakter, VA sebagai info "disuarakan oleh".
+    // Tebak VA: jawaban = VA (dengan foto), lalu karakter dari sampel yang didengar.
+    const answerHtml = IS_CHARACTER
+      ? `<div class="result-answer">${esc(q.character)}</div>
+         <div class="result-meta">${esc(q.anime)}</div>
+         ${vaCardHtml(q, t("voicedBy"))}`
+      : `${vaCardHtml(q, null)}
+         <div class="result-roles">
+           <div class="result-roles-title">${t("samplesHeard")}</div>
+           <div class="role-list">${heardHtml}</div>
+         </div>`;
+
+    els.feedback.innerHTML = `
+      <div class="result-body">
+        <div class="${isCorrect ? 'correct-tag' : 'wrong-tag'}">
+          ${isCorrect ? t("correct") : t("wrong")}
+        </div>
+        ${answerHtml}
+        ${rolesHtml ? `
+        <div class="result-roles">
+          <div class="result-roles-title">${t("otherRoles")}</div>
+          <div class="role-list">${rolesHtml}</div>
+        </div>` : ''}
+      </div>`;
+
+    // Scene tempat voice line diucapkan. Jika URL belum diisi, tampilkan
+    // placeholder agar struktur UI tetap siap dihubungkan ke sumber berlisensi.
+    // Scene voice line yang diputar terakhir (sceneEmbedUrl sudah dipotong ke bagiannya)
+    const scene = IS_CHARACTER ? q : (q.samples[selectedSample - 1] || {});
+    els.resultScene.hidden = false;
+    els.resultScene.innerHTML = `
+      <div class="scene-title">${t("sourceScene")}</div>
+      <div class="scene-frame">
+        ${
+          scene.sceneType === 'youtube'
+            ? `<iframe src="${esc(scene.sceneEmbedUrl)}" title="${esc(scene.character)} scene" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`
+            : scene.sceneType === 'video'
+              ? `<video controls preload="metadata" src="${esc(scene.sceneEmbedUrl)}"></video>`
+              : `<div class="scene-placeholder">
+                   <div class="scene-placeholder-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg></div>
+                   <strong>${t("sourceNotConnected")}</strong>
+                   <span>${t("sourceNotConnectedHint")}</span>
+                 </div>`
+        }
+      </div>
+      <div class="scene-caption">
+        <span><span class="cap-char">${esc(scene.character)}</span> <span>${esc(scene.anime)}</span></span>
+        <span>${t(IS_CHARACTER ? "stage" : "sampleUsed")} ${sampleCount} / ${stageCount()}</span>
+      </div>`;
+  }
+
+  function showNextButton(){
+    els.actions.hidden = false;
+    els.actions.innerHTML = '';
+    const nextBtn = document.createElement('button');
+    nextBtn.className = 'btn btn-primary';
+    nextBtn.textContent = t("nextQuestion");
+    nextBtn.addEventListener('click', nextQuestion);
+    els.actions.appendChild(nextBtn);
+  }
+
+  /* ---------------- Leaderboard submit (backend) ---------------- */
+  // Pemain yang memilih: simpan ke leaderboard publik, atau tidak sama sekali.
+  // Login: server selalu memakai nama akun. Tamu: nama bebas (kosong = Anonymous).
+  const saveDialog = document.getElementById('saveScore');
+  const saveForm = document.getElementById('saveScoreForm');
+  const saveNameInput = document.getElementById('saveScoreName');   // null kalau login
+  const saveError = document.getElementById('saveScoreError');
+  const saveBtn = document.getElementById('saveScoreBtn');
+
+  const canSaveScore = () => mode === 'infinity' && !scoreSubmitted && score > 0;
+
+  function openSaveDialog(){
+    if(!canSaveScore()) return;
+    document.getElementById('saveScoreValue').textContent = score;
+    document.getElementById('saveStreakValue').textContent = bestStreak;
+    const board = IS_CHARACTER ? t('typeCharacterShort') : `${t('typeActorShort')}, ${langName(ACTOR_LANGUAGE)}`;
+    document.getElementById('saveScoreBoard').textContent = t('saveScoreBoard', {board});
+    saveError.hidden = true;
+    saveBtn.disabled = false;
+    saveDialog.showModal();
+    (saveNameInput || saveBtn).focus();
+  }
+
+  // Ringkasan akhir: tombol untuk membuka lagi modalnya, atau status tersimpan
+  function renderSaveStatus(){
+    const slot = document.getElementById('summarySave');
+    if(!slot) return;
+    slot.innerHTML = '';
+    if(scoreSubmitted){
+      const done = document.createElement('p');
+      done.className = 'summary-saved';
+      done.textContent = t('saveScoreDone');
+      slot.appendChild(done);
+    } else if(canSaveScore()){
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'btn';
+      again.textContent = t('saveScoreSave');
+      again.addEventListener('click', openSaveDialog);
+      slot.appendChild(again);
+    }
+  }
+
+  saveForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if(!e.submitter || e.submitter.value !== 'save'){ saveDialog.close(); return; }
+    saveBtn.disabled = true;
+    saveError.hidden = true;
+    try{
+      const res = await fetch('/api/leaderboard', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        // Board tebak VA dipisah per bahasa; board tebak karakter satu saja
+        body: JSON.stringify({ game_type: gameType, player: saveNameInput ? saveNameInput.value.trim() : '',
+                               streak: bestStreak, score, language: ACTOR_LANGUAGE })
+      });
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      scoreSubmitted = true;
+      saveDialog.close();
+    } catch(err){
+      console.error('Failed to submit score', err);
+      saveError.hidden = false;
+      saveBtn.disabled = false;
+    }
+  });
+  saveDialog.addEventListener('close', renderSaveStatus);
+
+  function endGame(reason){
+    gameOver = true;
+    lastEndReason = reason;
+    stopAudio();
+    lockControls();
+
+    els.actions.hidden = false;
+    els.actions.innerHTML = '';
+
+    const reasonText = {
+      'stopped': t("stoppedGame"),
+      'wrong-limit': t("wrongLimitGame", {n: MAX_WRONG}),
+      'classic-done': t("classicDoneGame"),
+    }[reason];
+
+    const summary = document.createElement('div');
+    summary.className = 'game-summary';
+    summary.innerHTML = `
+      <p class="summary-reason">${esc(reasonText)}</p>
+      <dl class="summary-figures">
+        <div><dt>${esc(t("finalScoreLabel"))}</dt><dd>${score}</dd></div>
+        <div><dt>${esc(t("bestStreakLabel"))}</dt><dd>${bestStreak}</dd></div>
+      </dl>
+      <div class="summary-save" id="summarySave"></div>`;
+    els.actions.appendChild(summary);
+
+    const restartBtn = document.createElement('button');
+    restartBtn.className = 'btn';
+    restartBtn.textContent = t("playAgain");
+    restartBtn.addEventListener('click', restartGame);
+
+    const homeBtn = document.createElement('a');
+    homeBtn.className = 'btn btn-primary';
+    homeBtn.href = "{{ url_for('pages.index') }}";
+    homeBtn.textContent = t("navBackHome");
+
+    els.actions.appendChild(restartBtn);
+    els.actions.appendChild(homeBtn);
+
+    renderSaveStatus();
+    // Sekali per game: endGame dipanggil ulang saat bahasa diganti
+    if(!saveAsked){ saveAsked = true; openSaveDialog(); }
+  }
+
+  function nextQuestion(){
+    showVoiceNote('');
+    qIndex = (qIndex + 1) % QUESTIONS.length;
+    round += 1;
+    sampleCount = 1;
+    selectedSample = 1;
+    answered = false;
+
+    els.guessInput.value = '';
+    els.guessInput.disabled = false;
+    els.playSampleBtn.disabled = false;
+    els.submitBtn.disabled = false;
+    if(mode === 'infinity') els.stopBtn.disabled = false;
+    els.feedback.hidden = true;
+    els.resultScene.hidden = true;
+    els.resultScene.innerHTML = '';
+    els.actions.hidden = true;
+    els.actions.innerHTML = '';
+    els.card.classList.remove('answered');
+
+    renderWaveform();
+    loadAudio();
+    updateQCount();
+  }
+
+  function restartGame(){
+    showVoiceNote('');
+    qIndex = 0;
+    round = 1;
+    sampleCount = 1;
+    selectedSample = 1;
+    score = 0;
+    streak = 0;
+    bestStreak = 0;
+    wrongCount = 0;
+    answered = false;
+    gameOver = false;
+    lastIsCorrect = null;
+    lastEndReason = null;
+    scoreSubmitted = false;
+    saveAsked = false;
+
+    els.statScore.textContent = '0';
+    els.statStreak.textContent = '0';
+    els.statWrong.textContent = mode === 'infinity' ? ('0 / ' + MAX_WRONG) : '0';
+    els.statSamples.textContent = '–';
+    shuffle(QUESTIONS);
+
+    els.guessInput.value = '';
+    els.guessInput.disabled = false;
+    els.playSampleBtn.disabled = false;
+    els.submitBtn.disabled = false;
+    if(mode === 'infinity') els.stopBtn.disabled = false;
+    els.feedback.hidden = true;
+    els.resultScene.hidden = true;
+    els.resultScene.innerHTML = '';
+    els.actions.hidden = true;
+    els.actions.innerHTML = '';
+    els.card.classList.remove('answered');
+
+    renderWaveform();
+    loadAudio();
+    updateQCount();
+  }
+
+  /* ---------------- Init ---------------- */
+  loadQuestions();
+  updateQCount();
+
+
+  /* ---------------- Language / i18n ----------------
+     Translations live in i18n.js (shared with index.html).
+     Re-render any on-screen dynamic text whenever the language changes.
+  ---------------------------------------------------- */
+  I18N.onChange(function(){
+    refreshModeLabels();
+    renderVoiceSelect();
+    updateQCount();
+    renderSampleTrack();
+
+    if(gameOver){
+      endGame(lastEndReason);
+    } else if(answered){
+      const q = QUESTIONS[qIndex];
+      if(q){
+        showFeedback(lastIsCorrect, q);
+        showNextButton();
+      }
+    }
+  });
+
+</script>
+
+</body>
+</html>

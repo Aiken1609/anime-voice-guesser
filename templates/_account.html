@@ -1,0 +1,26 @@
+{# Navbar: tombol Masuk, atau avatar dengan menu akun (Kiriman saya; admin juga dapat link dashboard).
+   Angka di avatar = kiriman yang ditolak dan belum dilihat di Kiriman saya. #}
+{% if current_user %}
+<details class="account-menu">
+  <summary class="icon-btn account-btn" title="{{ current_user.name }}" data-i18n-aria-label="accountMenu" aria-label="Account">
+    {% if current_user.avatar %}<img class="avatar avatar-img" src="{{ current_user.avatar }}" alt="" width="32" height="32" referrerpolicy="no-referrer">{% else %}<span class="avatar" aria-hidden="true">{{ current_user.name[:2]|upper }}</span>{% endif %}
+    {% if inbox_unseen %}<span class="account-badge" aria-hidden="true">{{ inbox_unseen if inbox_unseen < 10 else '9+' }}</span>{% endif %}
+  </summary>
+  <div class="account-pop">
+    <p class="account-name">{{ current_user.name }}</p>
+    {% if current_user.email %}<p class="account-email">{{ current_user.email }}</p>{% endif %}
+    <a class="btn btn-sm account-inbox" href="{{ url_for('contribute.mine') }}"><span data-i18n="navMine">Kiriman saya</span>{% if inbox_unseen %} <span class="badge-new"><span data-i18n="inboxRejectedBadge" data-i18n-vars='{"n": {{ inbox_unseen }}}'>{{ inbox_unseen }} ditolak</span></span>{% endif %}</a>
+    {% if is_admin %}<a class="btn btn-sm" href="{{ url_for('admin.dashboard') }}" data-i18n="navAdmin">Dashboard admin</a>{% endif %}
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ '/' if request.path.startswith('/admin') else request.path }}">
+      <button class="btn btn-sm" type="submit" data-i18n="logout">Keluar</button>
+    </form>
+  </div>
+</details>
+{% elif auth_enabled %}
+<a class="btn btn-sm nav-login" href="{{ url_for('auth.google', next=request.full_path.rstrip('?')) }}">
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5M15 12H3M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>
+  <span data-i18n="navLogin">Masuk</span>
+</a>
+{% endif %}

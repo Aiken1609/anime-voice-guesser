@@ -1,0 +1,203 @@
+{% extends "admin/_base.html" %}
+{% macro keep_filters() %}<input type="hidden" name="missing" value="{{ '1' if missing else '' }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="lang" value="{{ lang }}">{% endmacro %}
+{% block content %}
+{% if not enabled %}
+  <div class="feedback-banner wrong">Database belum terhubung.</div>
+{% else %}
+
+<div class="admin-head">
+  <h2>Voice actor</h2>
+  <div class="board-tabs" role="tablist">
+    <a class="board-tab" role="tab" aria-selected="{{ 'false' if missing else 'true' }}" href="{{ url_for('admin.actors_page', q=q or None, lang=lang or None) }}">Semua</a>
+    <a class="board-tab" role="tab" aria-selected="{{ 'true' if missing else 'false' }}" href="{{ url_for('admin.actors_page', missing=1, q=q or None, lang=lang or None) }}">Tanpa foto</a>
+  </div>
+</div>
+
+<form class="admin-search" method="get" action="{{ url_for('admin.actors_page') }}" role="search">
+  {% if missing %}<input type="hidden" name="missing" value="1">{% endif %}
+  <label class="field">
+    <span>Cari nama voice actor</span>
+    <input class="guess-input" type="search" name="q" value="{{ q }}" maxlength="80" placeholder="Romaji atau nama Jepang">
+  </label>
+  <label class="field admin-search-lang">
+    <span>Bahasa suara</span>
+    <select class="guess-input" name="lang">
+      <option value="">Semua bahasa</option>
+      {% for l, n in languages %}<option value="{{ l }}"{% if l == lang %} selected{% endif %}>{{ 'Jepang (original)' if l == 'Japanese' else 'Dub ' ~ l }} ({{ n }})</option>{% endfor %}
+    </select>
+  </label>
+  <button class="btn btn-primary" type="submit">Terapkan</button>
+  {% if q or lang %}<a class="btn" href="{{ url_for('admin.actors_page', missing=1 if missing else None) }}">Hapus filter</a>{% endif %}
+</form>
+{% if q or lang %}
+<p class="admin-result" role="status">{{ actors|length }} dari {{ total }} voice actor{% if q %}, nama berisi "{{ q }}"{% endif %}{% if lang %}, bahasa {{ 'Jepang (original)' if lang == 'Japanese' else 'dub ' ~ lang }}{% endif %}.</p>
+{% endif %}
+<p class="actors-intro actors-intro-tight">Foto: pakai link CDN (https langsung ke file gambar) atau unggah JPG, PNG, atau WebP maksimal 2 MB. Kalau dua-duanya diisi, link yang dipakai.</p>
+<p class="actors-intro">Profil: nama Jepang dan link blog atau situs pribadi (https). Kalau link blog diisi, nama voice actor di game dan di halaman utama bisa diklik ke sana.</p>
+
+{% with messages = get_flashed_messages(with_categories=true, category_filter=['actor-ok', 'actor-error']) %}
+  {% for cat, m in messages %}
+  <div class="feedback-banner {{ 'correct' if cat == 'actor-ok' else 'wrong' }} admin-flash" role="status">{{ m }}</div>
+  {% endfor %}
+{% endwith %}
+
+{% for a in actors %}
+<article class="actor-row" id="va-{{ a.id }}">
+  <div class="actor-id">
+    {# Hover / fokus foto: kartu profil (foto besar, nama, versi suara, karakter) #}
+    <div class="actor-hover" tabindex="0" aria-describedby="card-{{ a.id }}">
+      {% if a.image_url %}
+        <img class="actor-photo" src="{{ a.image_url }}" alt="Foto {{ a.name }}" width="64" height="64" referrerpolicy="no-referrer">
+      {% else %}
+        <span class="actor-photo actor-photo-empty" aria-hidden="true">{{ a.initials }}</span>
+      {% endif %}
+      <div class="actor-card" id="card-{{ a.id }}" role="tooltip">
+        {% if a.image_url %}
+          <img class="actor-card-photo" src="{{ a.image_url }}" alt="" width="200" height="240" referrerpolicy="no-referrer">
+        {% else %}
+          <span class="actor-card-photo actor-photo-empty" aria-hidden="true">{{ a.initials }}</span>
+        {% endif %}
+        <div class="actor-card-body">
+          <p class="actor-name">{{ a.name }}</p>
+          {% if a.name_jp %}<p class="meta-sub mono">{{ a.name_jp }}</p>{% endif %}
+          <p class="actor-card-label">Versi suara</p>
+          <p class="actor-langs">
+            {% for lang in a.languages %}<span class="lang-chip{% if lang == 'Japanese' %} lang-original{% endif %}">{{ 'Jepang (original)' if lang == 'Japanese' else 'Dub ' ~ lang }}</span>{% else %}<span class="meta-sub">Belum ada karakter</span>{% endfor %}
+          </p>
+          {% if a.roles %}
+          <p class="actor-card-label">Karakter{% if a.role_count > a.roles|length %} ({{ a.role_count }}){% endif %}</p>
+          <ul class="actor-roles">{% for name, anime in a.roles %}<li>{{ name }} <span class="meta-sub">{{ anime }}</span></li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="actor-text">
+      <p class="actor-name">{{ a.name }}{% if a.status == 'pending' %}<span class="badge-new">baru</span>{% endif %}</p>
+      <p class="meta-sub">{% if a.name_jp %}<span class="mono">{{ a.name_jp }}</span>, {% endif %}{{ 'ada foto' if a.image_url else 'belum ada foto' }}{% if a.blog_url %}, <a class="review-link" href="{{ a.blog_url }}" target="_blank" rel="noopener noreferrer">blog</a>{% endif %}</p>
+      {% if a.image_url %}
+      <div class="review-actions actor-quick">
+        <form method="post" action="{{ url_for('admin.actor_photo_clear', actor_id=a.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          {{ keep_filters() }}
+          <button class="btn btn-stop btn-sm" type="submit">Hapus foto</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="actor-forms">
+    <form class="actor-manual" method="post" enctype="multipart/form-data" action="{{ url_for('admin.actor_photo', actor_id=a.id) }}" data-photo-form>
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      {{ keep_filters() }}
+      <label class="field"><span>Link CDN foto</span>
+        <input class="guess-input" type="url" name="photo_url" maxlength="1000" placeholder="https://…/foto.jpg"></label>
+      <label class="field"><span>Atau unggah foto</span>
+        <input class="file-input" type="file" name="photo_file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
+      <button class="btn btn-primary" type="submit">Simpan foto</button>
+      <!-- Pratinjau foto dari link atau file, sama seperti form kontribusi -->
+      <div class="photo-preview" data-photo-preview hidden>
+        <img class="actor-photo" alt="" width="64" height="64" referrerpolicy="no-referrer" hidden>
+        <div class="photo-preview-text">
+          <p class="media-preview-label" data-photo-label></p>
+          <p class="field-note" data-photo-both hidden>Link CDN diutamakan, jadi file yang diunggah tidak akan disimpan.</p>
+          <p class="media-preview-error" data-photo-error role="alert" hidden></p>
+        </div>
+        <button type="button" class="btn btn-sm btn-danger" data-photo-clear hidden>Hapus file</button>
+      </div>
+    </form>
+    <form class="actor-manual" method="post" action="{{ url_for('admin.actor_profile', actor_id=a.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      {{ keep_filters() }}
+      <label class="field"><span>Nama Jepang</span>
+        <input class="guess-input" name="name_jp" maxlength="80" value="{{ a.name_jp or '' }}" placeholder="Huruf Jepang, misalnya 漢字" lang="ja"></label>
+      <label class="field"><span>Link blog pribadi</span>
+        <input class="guess-input" type="url" name="blog_url" maxlength="500" value="{{ a.blog_url or '' }}" placeholder="https://ameblo.jp/…"></label>
+      <button class="btn" type="submit">Simpan profil</button>
+    </form>
+  </div>
+
+</article>
+{% else %}
+  <div class="board-empty">{% if q or lang %}Tidak ada voice actor yang cocok dengan filter ini.{% elif missing %}Semua voice actor sudah punya foto.{% else %}Belum ada voice actor.{% endif %}</div>
+{% endfor %}
+
+<script>
+  // Foto VA: pratinjau link CDN / file, hapus file yang salah, link menang kalau
+  // dua-duanya diisi (file tidak ikut dikirim), foto yang tidak bisa dimuat tidak dikirim.
+  (function () {
+    const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
+    const extOf = (name) => {
+      const base = String(name || '').split(/[?#]/)[0].split('/').pop().toLowerCase();
+      return base.includes('.') ? base.slice(base.lastIndexOf('.')) : '';
+    };
+    document.querySelectorAll('[data-photo-form]').forEach((form) => {
+      const urlInput = form.elements.photo_url;
+      const fileInput = form.elements.photo_file;
+      const box = form.querySelector('[data-photo-preview]');
+      const img = box.querySelector('img');
+      const label = box.querySelector('[data-photo-label]');
+      const both = box.querySelector('[data-photo-both]');
+      const error = box.querySelector('[data-photo-error]');
+      const clearBtn = box.querySelector('[data-photo-clear]');
+      let objectUrl = '';
+      let bad = false;
+
+      function fail(text) {
+        bad = !!text;
+        error.textContent = text || '';
+        error.hidden = !text;
+      }
+
+      function render() {
+        const url = urlInput.value.trim();
+        const file = fileInput.files[0];
+        clearBtn.hidden = !file;
+        both.hidden = !(url && file);
+        fail('');
+        let src = '';
+        if (url) {
+          label.textContent = 'Pratinjau dari link';
+          if (!/^https:\/\//i.test(url)) fail('Link harus https langsung ke file gambar.');
+          else src = url;
+        } else if (file) {
+          label.textContent = 'Pratinjau file: ' + file.name;
+          if (!IMAGE_EXT.includes(extOf(file.name))) fail('Foto harus JPG, PNG, atau WebP.');
+          else if (file.size > 2 * 1024 * 1024) fail('Foto maksimal 2 MB.');
+          else {
+            if (!objectUrl) objectUrl = URL.createObjectURL(file);
+            src = objectUrl;
+          }
+        }
+        box.hidden = !url && !file;
+        img.hidden = !src;
+        if (src && img.getAttribute('src') !== src) img.src = src;
+        if (!src) img.removeAttribute('src');
+      }
+
+      img.addEventListener('error', () => {
+        if (!img.getAttribute('src')) return;
+        img.hidden = true;
+        fail(urlInput.value.trim() ? 'Gambar dari link ini tidak bisa dimuat. Pastikan link langsung ke file gambar.'
+                                   : 'File ini tidak bisa dibuka sebagai gambar.');
+      });
+      img.addEventListener('load', () => { img.hidden = false; });
+
+      function fileChanged() {
+        if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ''; }
+        render();
+      }
+      clearBtn.addEventListener('click', () => { fileInput.value = ''; fileChanged(); fileInput.focus(); });
+      fileInput.addEventListener('change', fileChanged);
+      let timer = 0;
+      urlInput.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 400); });
+      urlInput.addEventListener('change', render);
+      form.addEventListener('submit', (e) => {
+        if (bad) { e.preventDefault(); (urlInput.value.trim() ? urlInput : fileInput).focus(); return; }
+        if (urlInput.value.trim() && fileInput.files.length) fileInput.value = '';
+      });
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

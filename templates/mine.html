@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My submissions, Anime Voice Guesser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=Figtree:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+<script src="{{ url_for('static', filename='i18n.js') }}"></script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav aria-label="Main">
+  <a class="logo" href="{{ url_for('pages.index') }}">Anime Voice Guesser</a>
+  <div class="nav-links"></div>
+  <div class="nav-end">
+    <a class="btn btn-sm nav-back" href="{{ url_for('pages.index') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span data-i18n="navBackHome">Kembali ke Beranda</span></a>
+    {% include "_theme_toggle.html" %}
+    {% include "_language_switcher.html" %}
+    {% include "_account.html" %}
+  </div>
+</nav>
+
+{# Kiriman saya: status tiap voice line, alasan penolakan dari admin, kirim ulang
+   dan hapus. Yang ditolak dihapus otomatis setelah retention_days hari. #}
+<main class="form-wrap" id="main">
+  <div class="section-head">
+    <h2 data-i18n="inboxHeading">Kiriman saya</h2>
+    <p data-i18n="inboxSub" data-i18n-vars='{"n": {{ retention_days }}}'>Status voice line yang kamu kirim. Kalau ada yang ditolak, baca alasannya, perbaiki, lalu kirim ulang. Kiriman yang ditolak dihapus otomatis setelah {{ retention_days }} hari.</p>
+  </div>
+
+  {% if deleted %}
+  <div class="feedback-banner correct" role="status" data-i18n="inboxDeleted">Kiriman dihapus.</div>
+  {% endif %}
+
+  {% if not enabled %}
+    <div class="feedback-banner wrong" data-i18n="contribDisabled">Kontribusi belum tersedia saat ini.</div>
+  {% elif not rows %}
+    <div class="form-card form-sent">
+      <h3 data-i18n="inboxEmptyTitle">Belum ada kiriman</h3>
+      <p data-i18n="inboxEmpty">Voice line yang kamu kirim muncul di sini bersama status review-nya.</p>
+      <a class="btn btn-primary" href="{{ url_for('contribute.form') }}" data-i18n="inboxSendFirst">Kirim voice line</a>
+    </div>
+  {% else %}
+    <ul class="inbox-list">
+      {% for r in rows %}
+      {% set char = r.character or {} %}
+      {% set va = char.voice_actor or {} %}
+      <li class="inbox-item{% if r.status == 'rejected' %} is-rejected{% endif %}">
+        <div class="inbox-head">
+          <h3 class="inbox-title">{{ r.scene_title or char.name }}</h3>
+          <span class="inbox-status inbox-status-{{ r.status }}" data-i18n="inboxStatus_{{ r.status }}">{{ r.status }}</span>
+        </div>
+        <p class="inbox-sub">{{ char.name }}, {{ char.anime }}{% if va.name %}. <span data-i18n="inboxVoicedBy">VA</span> {{ va.name }}{% endif %}{% if char.language and char.language != 'Japanese' %} ({{ char.language }}){% endif %}</p>
+        <p class="inbox-date"><span data-i18n="inboxSentOn">Dikirim</span> <time class="mono" datetime="{{ r.created_at }}">{{ r.created_at[:10] }}</time></p>
+        {% if r.audio %}<audio controls preload="none" src="{{ r.audio }}"></audio>{% endif %}
+
+        {% if r.status == 'rejected' %}
+        <div class="inbox-reason">
+          <p class="inbox-reason-label" data-i18n="inboxReason">Alasan ditolak</p>
+          <p class="inbox-reason-text">{{ r.review_note or '' }}</p>
+          {% if not r.review_note %}<p class="inbox-reason-text" data-i18n="inboxNoReason">Admin tidak menulis alasan.</p>{% endif %}
+        </div>
+        <p class="field-hint" data-i18n="inboxDaysLeft" data-i18n-vars='{"n": {{ r.days_left }}}'>Dihapus otomatis dalam {{ r.days_left }} hari.</p>
+        <div class="inbox-actions">
+          <a class="btn btn-primary btn-sm" href="{{ url_for('contribute.form', resubmit=r.id) }}" data-i18n="inboxResubmit">Perbaiki dan kirim ulang</a>
+          <form method="post" action="{{ url_for('contribute.delete_mine', sample_id=r.id) }}"
+                data-confirm data-confirm-key="inboxDeleteConfirm" data-confirm-title-key="inboxDeleteTitle"
+                data-confirm-ok-key="inboxDelete" data-confirm-danger>
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-danger" type="submit" data-i18n="inboxDelete">Hapus</button>
+          </form>
+        </div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</main>
+
+{% with compact=True %}{% include "_footer.html" %}{% endwith %}
+<script src="{{ url_for('static', filename='confirm.js') }}"></script>
+</body>
+</html>

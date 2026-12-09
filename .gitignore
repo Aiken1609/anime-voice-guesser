@@ -1,0 +1,37 @@
+# Secrets: copy .env.example to .env and fill it in locally
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Local data (created automatically when running without Supabase)
+data/leaderboard.json
+
+# Database SQL (kept privately, not part of the repo)
+supabase/
+
+# Design tool workspace
+.hallmark/
+
+# Editors and OS
+.vscode/
+.idea/
+.claude/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
