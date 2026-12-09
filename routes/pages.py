@@ -1,5 +1,5 @@
 """HTML pages: landing page and the game page."""
-from flask import Blueprint, render_template, request
+from flask import Blueprint, current_app, render_template, request, send_from_directory
 
 from services.game_types import GAME_TYPES, clean_game_type, clean_mode
 from services.languages import LANGUAGES, ORIGINAL, clean_language
@@ -47,3 +47,9 @@ def guesser():
 @pages_bp.get("/privasi")
 def privacy():
     return render_template("privacy.html")
+
+
+@pages_bp.get("/favicon.ico")
+def favicon():
+    # Some browsers and crawlers ask for /favicon.ico directly, without reading <link rel="icon">
+    return send_from_directory(current_app.static_folder, "favicon.ico", max_age=86400)

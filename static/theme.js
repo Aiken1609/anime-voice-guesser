@@ -1,10 +1,15 @@
-/* Colour mode: "color" (default, the anime palette) or "dark".
-   Loaded in <head> without defer so the saved mode is set before first paint. */
+/* Colour mode: "color" (the anime palette) or "dark".
+   Until the visitor presses the toggle, the mode follows the system setting
+   (prefers-color-scheme) and changes with it; after that, their choice is saved.
+   Loaded in <head> without defer so the mode is set before first paint. */
 (function () {
   const KEY = "avg-mode";
   const root = document.documentElement;
-  let mode = "color";
-  try { if (localStorage.getItem(KEY) === "dark") mode = "dark"; } catch (e) {}
+  const systemDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  let saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  if (saved !== "dark" && saved !== "color") saved = null;
+  let mode = saved || (systemDark && systemDark.matches ? "dark" : "color");
   root.dataset.mode = mode;
 
   function label() {
@@ -22,11 +27,21 @@
     });
   }
 
-  function set(next) {
+  function apply(next) {
     mode = next;
     root.dataset.mode = mode;
-    try { localStorage.setItem(KEY, mode); } catch (e) {}
     sync();
+  }
+
+  function set(next) {
+    saved = next;
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+    apply(next);
+  }
+
+  // Follow the system while the visitor has not picked a mode themselves
+  if (systemDark && systemDark.addEventListener) {
+    systemDark.addEventListener("change", (e) => { if (!saved) apply(e.matches ? "dark" : "color"); });
   }
 
   document.addEventListener("DOMContentLoaded", () => {

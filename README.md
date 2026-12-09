@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="static/icon.png" alt="" width="120">
+
 # Anime Voice Guesser
 
 _Hear the voice. Name the character, or the voice actor behind it._
