@@ -170,6 +170,26 @@
     return list;
   }
 
+  // Acak untuk satu putaran (acak ulang sampai syaratnya terpenuhi):
+  // - tiap karakter/VA sama peluangnya membuka putaran, berapa pun jumlah voice line-nya;
+  // - pembuka bukan karakter/VA yang membuka putaran sebelumnya;
+  // - karakter/VA yang sama tidak muncul dua kali berturut-turut.
+  const LAST_FIRST_KEY = 'avg-last-first-' + gameType;
+  const who = (q) => q.character || q.actor || q.id;
+  function deal(list, avoid = localStorage.getItem(LAST_FIRST_KEY)){
+    const canAvoid = list.some((q) => who(q) !== avoid);
+    for(let tries = 0; tries < 500; tries++){
+      shuffle(list);
+      const opener = who(list[0]);
+      if(canAvoid && opener === avoid) continue;
+      const lines = list.filter((q) => who(q) === opener).length;
+      if(Math.random() * lines >= 1) continue;
+      if(list.every((q, k) => k === 0 || who(q) !== who(list[k - 1]))) break;
+    }
+    if(list[0]) localStorage.setItem(LAST_FIRST_KEY, who(list[0]));
+    return list;
+  }
+
   async function loadQuestions(){
     try{
       const res = await fetch('/api/questions?type=' + encodeURIComponent(gameType)
@@ -180,14 +200,14 @@
       if(IS_CHARACTER){
         const saved = localStorage.getItem(VOICE_KEY);
         voiceLang = LANGUAGES.includes(saved) ? saved : ORIGINAL;
-        QUESTIONS = shuffle(ALL_QUESTIONS.filter((q) => q.language === voiceLang));
+        QUESTIONS = deal(ALL_QUESTIONS.filter((q) => q.language === voiceLang));
         if(!QUESTIONS.length && ALL_QUESTIONS.length){   // tidak ada versi Jepang sama sekali
           voiceLang = LANGUAGES[0];
-          QUESTIONS = shuffle(ALL_QUESTIONS.filter((q) => q.language === voiceLang));
+          QUESTIONS = deal(ALL_QUESTIONS.filter((q) => q.language === voiceLang));
         }
         renderVoiceSelect();
       } else {
-        QUESTIONS = shuffle(ALL_QUESTIONS);
+        QUESTIONS = deal(ALL_QUESTIONS);
       }
       MULT = payload.multipliers || MULT;
       STAGES = payload.stages || STAGES;
@@ -918,7 +938,11 @@
 
   function nextQuestion(){
     showVoiceNote('');
-    qIndex = (qIndex + 1) % QUESTIONS.length;
+    qIndex += 1;
+    if(qIndex >= QUESTIONS.length){   // putaran habis: acak ulang, soal terakhir tidak langsung muncul lagi
+      deal(QUESTIONS, who(QUESTIONS[QUESTIONS.length - 1]));
+      qIndex = 0;
+    }
     round += 1;
     sampleCount = 1;
     selectedSample = 1;
@@ -962,7 +986,7 @@
     els.statStreak.textContent = '0';
     els.statWrong.textContent = mode === 'infinity' ? ('0 / ' + MAX_WRONG) : '0';
     els.statSamples.textContent = '–';
-    shuffle(QUESTIONS);
+    deal(QUESTIONS);
 
     els.guessInput.value = '';
     els.guessInput.disabled = false;
