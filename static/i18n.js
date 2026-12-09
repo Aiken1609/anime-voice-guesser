@@ -235,7 +235,7 @@ const I18N = (function () {
       boardColScore: "Score",
 
       // Footer
-      footerText: "Made to celebrate the performances behind your favorite characters, using properly licensed audio, not full-episode uploads.",
+      footerText: "Made to celebrate the performances behind your favorite characters. Voice lines are short clips submitted by the community. Rights holders can request removal by email.",
       footerFine: "© 2026. Voice lines sent in by the community.",
       footerPlayTitle: "Play",
       footerSupportTitle: "Support",
@@ -525,7 +525,7 @@ const I18N = (function () {
     boardColScore: "スコア",
 
     // Footer
-    footerText: "お気に入りのキャラクターの声の向こうにいる、声優たちの演技を知り、称えるために。使用する音源は適切なライセンスのもとで提供されるものに限り、アニメ本編の無断アップロードは行いません。",
+    footerText: "お気に入りのキャラクターの声の向こうにいる、声優たちの演技を称えるために。ボイスはコミュニティから投稿された短いクリップです。権利者の方はメールで削除を依頼できます。",
     footerFine: "© 2026。ボイスはコミュニティから投稿されています。",
     footerPlayTitle: "遊ぶ",
     footerSupportTitle: "サポート",
@@ -828,7 +828,7 @@ const I18N = (function () {
       boardColScore: "Skor",
 
       // Footer
-      footerText: "Dibuat untuk merayakan performa di balik karakter favoritmu, dengan sumber audio berlisensi dan sah, bukan hasil unggahan episode penuh.",
+      footerText: "Dibuat untuk merayakan performa di balik karakter favoritmu. Voice line adalah klip pendek kiriman komunitas. Pemilik hak dapat meminta penghapusan lewat email.",
       footerFine: "© 2026. Voice line dikirim oleh komunitas.",
       footerPlayTitle: "Main",
       footerSupportTitle: "Bantuan",
