@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy Policy, Anime Voice Guesser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=Figtree:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+<script src="{{ url_for('static', filename='i18n.js') }}"></script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav aria-label="Main">
+  <a class="logo" href="{{ url_for('pages.index') }}">Anime Voice Guesser</a>
+  <div class="nav-links"></div>
+  <div class="nav-end">
+    <a class="btn btn-sm nav-back" href="{{ url_for('pages.index') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span data-i18n="navBackHome">Kembali ke Beranda</span></a>
+    {% include "_theme_toggle.html" %}
+    {% include "_language_switcher.html" %}
+    {% include "_account.html" %}
+  </div>
+</nav>
+
+{# Satu blok per bahasa situs; skrip di bawah menampilkan yang sesuai pilihan I18N.
+   Isinya harus tetap cocok dengan data yang benar-benar disimpan aplikasi. #}
+<main class="policy" id="main">
+
+<article data-policy-lang="en" lang="en" class="is-active">
+  <h1>Privacy Policy</h1>
+  <p class="policy-date">Last updated: 9 December 2026</p>
+  <p>Anime Voice Guesser is a free fan game at animevoiceguesser.com. This page explains what information we collect, why, and what you can do about it.</p>
+
+  <h2>Playing the game</h2>
+  <p>You can play without an account. We do not track you across other sites and we do not show ads.</p>
+  <ul>
+    <li><strong>Leaderboard:</strong> if you choose to publish a score, we store the player name you type (or your account name if you are signed in), your score, streak, game type and voice language. This is shown publicly on the leaderboard.</li>
+    <li><strong>Your browser:</strong> your chosen site language and colour theme are saved in your browser's local storage. They never leave your device.</li>
+  </ul>
+
+  <h2>Signing in with Google</h2>
+  <p>Sign-in is only needed to contribute voice lines. It is handled by Supabase Auth with Google. From your Google account we receive only:</p>
+  <ul>
+    <li>your account ID, name, email address and profile picture.</li>
+  </ul>
+  <p>We use these to know who sent a contribution, to show your name in the account menu, and to let you see and manage your own submissions. We do not get your Google password or access to any other Google data.</p>
+  <p>A session cookie keeps you signed in. It expires after 2 hours without activity, or when you sign out.</p>
+
+  <h2>Contributions</h2>
+  <p>When you submit a voice line we store the audio or video, the details you enter (voice actor, character, anime, language) and your name, account ID and email. Your name and email are seen only by the site admins who review submissions; they are not shown publicly. Rejected submissions are deleted automatically after 14 days, and you can delete your own submissions at any time from "My submissions".</p>
+
+  <h2>Technical data</h2>
+  <p>To block spam we briefly count requests per IP address in server memory; this is not saved to the database. Our hosting provider may keep standard server logs. Fonts are loaded from Google Fonts, which receives your IP address when the page loads.</p>
+
+  <h2>Who we share data with</h2>
+  <p>We do not sell your data. It is processed only by the services that run the site: Supabase (database, storage and sign-in), Google (sign-in and fonts) and our hosting provider.</p>
+
+  <h2>Your choices</h2>
+  <p>You can ask us to see, correct or delete your data, including your account information and leaderboard entries, by emailing <a href="mailto:{{ support_email }}">{{ support_email }}</a>. You can also remove the app's access in your Google account settings.</p>
+
+  <h2>Changes</h2>
+  <p>If this policy changes we will update this page and the date at the top.</p>
+</article>
+
+<article data-policy-lang="id" lang="id">
+  <h1>Kebijakan Privasi</h1>
+  <p class="policy-date">Terakhir diperbarui: 9 Desember 2026</p>
+  <p>Anime Voice Guesser adalah game penggemar gratis di animevoiceguesser.com. Halaman ini menjelaskan data apa yang kami kumpulkan, untuk apa, dan apa yang bisa kamu lakukan.</p>
+
+  <h2>Bermain game</h2>
+  <p>Kamu bisa bermain tanpa akun. Kami tidak melacakmu di situs lain dan tidak menampilkan iklan.</p>
+  <ul>
+    <li><strong>Papan peringkat:</strong> kalau kamu memilih menyimpan skor, kami menyimpan nama pemain yang kamu ketik (atau nama akunmu kalau sedang masuk), skor, streak, jenis game dan bahasa suara. Data ini tampil publik di papan peringkat.</li>
+    <li><strong>Browser-mu:</strong> pilihan bahasa situs dan tema warna disimpan di local storage browser. Data ini tidak pernah keluar dari perangkatmu.</li>
+  </ul>
+
+  <h2>Masuk dengan Google</h2>
+  <p>Masuk hanya diperlukan untuk mengirim voice line. Prosesnya ditangani Supabase Auth dengan Google. Dari akun Google-mu kami hanya menerima:</p>
+  <ul>
+    <li>ID akun, nama, alamat email dan foto profil.</li>
+  </ul>
+  <p>Data ini dipakai untuk mengetahui siapa pengirim kontribusi, menampilkan namamu di menu akun, dan agar kamu bisa melihat serta mengelola kirimanmu sendiri. Kami tidak mendapat kata sandi Google atau akses ke data Google lainnya.</p>
+  <p>Cookie sesi menjaga kamu tetap masuk. Cookie ini kedaluwarsa setelah 2 jam tanpa aktivitas, atau saat kamu keluar.</p>
+
+  <h2>Kontribusi</h2>
+  <p>Saat kamu mengirim voice line, kami menyimpan audio atau video, detail yang kamu isi (voice actor, karakter, anime, bahasa) serta nama, ID akun dan emailmu. Nama dan email hanya dilihat admin yang meninjau kiriman, tidak ditampilkan publik. Kiriman yang ditolak dihapus otomatis setelah 14 hari, dan kamu bisa menghapus kirimanmu kapan saja dari "Kiriman saya".</p>
+
+  <h2>Data teknis</h2>
+  <p>Untuk mencegah spam, kami menghitung jumlah permintaan per alamat IP sementara di memori server; data ini tidak disimpan ke database. Penyedia hosting kami mungkin menyimpan log server standar. Font dimuat dari Google Fonts, yang menerima alamat IP-mu saat halaman dibuka.</p>
+
+  <h2>Dengan siapa data dibagikan</h2>
+  <p>Kami tidak menjual datamu. Data hanya diproses oleh layanan yang menjalankan situs: Supabase (database, penyimpanan dan login), Google (login dan font) dan penyedia hosting kami.</p>
+
+  <h2>Hakmu</h2>
+  <p>Kamu bisa meminta untuk melihat, memperbaiki atau menghapus datamu, termasuk data akun dan entri papan peringkat, dengan email ke <a href="mailto:{{ support_email }}">{{ support_email }}</a>. Kamu juga bisa mencabut akses aplikasi ini dari pengaturan akun Google-mu.</p>
+
+  <h2>Perubahan</h2>
+  <p>Kalau kebijakan ini berubah, kami akan memperbarui halaman ini dan tanggal di atas.</p>
+</article>
+
+<article data-policy-lang="ja" lang="ja">
+  <h1>プライバシーポリシー</h1>
+  <p class="policy-date">最終更新日：2026年12月9日</p>
+  <p>Anime Voice Guesser は animevoiceguesser.com で公開している無料のファンゲームです。このページでは、収集する情報、その目的、そしてあなたが選べることを説明します。</p>
+
+  <h2>ゲームのプレイ</h2>
+  <p>アカウントなしでプレイできます。他のサイトをまたいだ追跡や広告表示は行いません。</p>
+  <ul>
+    <li><strong>ランキング：</strong>スコアを公開する場合、入力したプレイヤー名（ログイン中はアカウント名）、スコア、連続正解数、ゲームの種類、音声の言語を保存し、ランキングに公開表示します。</li>
+    <li><strong>ブラウザ：</strong>表示言語とカラーテーマはブラウザのローカルストレージに保存され、端末の外には送信されません。</li>
+  </ul>
+
+  <h2>Google でのログイン</h2>
+  <p>ログインはボイス投稿のときだけ必要です。認証は Supabase Auth と Google が行います。Google アカウントから受け取るのは次の情報のみです。</p>
+  <ul>
+    <li>アカウント ID、名前、メールアドレス、プロフィール画像。</li>
+  </ul>
+  <p>これらは投稿者の識別、アカウントメニューでの名前表示、自分の投稿の確認と管理のために使います。Google のパスワードやその他の Google データにはアクセスしません。</p>
+  <p>ログイン状態はセッション Cookie で保持され、2 時間操作がないか、ログアウトすると失効します。</p>
+
+  <h2>投稿</h2>
+  <p>ボイスを投稿すると、音声または動画、入力した情報（声優、キャラクター、アニメ、言語）と、名前・アカウント ID・メールアドレスを保存します。名前とメールアドレスは投稿を審査する管理者だけが閲覧し、公開されません。却下された投稿は 14 日後に自動削除され、「自分の投稿」からいつでも削除できます。</p>
+
+  <h2>技術的なデータ</h2>
+  <p>スパム対策として、IP アドレスごとのリクエスト数をサーバーのメモリ上で一時的に数えますが、データベースには保存しません。ホスティング事業者が標準的なサーバーログを保持する場合があります。フォントは Google Fonts から読み込まれ、その際に IP アドレスが Google に送信されます。</p>
+
+  <h2>データの共有先</h2>
+  <p>データを販売することはありません。サイトの運営に必要なサービス（Supabase：データベース・ストレージ・認証、Google：ログインとフォント、ホスティング事業者）でのみ処理されます。</p>
+
+  <h2>あなたの権利</h2>
+  <p>アカウント情報やランキングの記録を含め、データの開示・訂正・削除は <a href="mailto:{{ support_email }}">{{ support_email }}</a> までメールでご依頼ください。Google アカウントの設定からこのアプリのアクセス権を取り消すこともできます。</p>
+
+  <h2>変更について</h2>
+  <p>このポリシーを変更した場合は、このページと上記の日付を更新します。</p>
+</article>
+
+</main>
+
+{% with compact=True %}{% include "_footer.html" %}{% endwith %}
+<script>
+  (function () {
+    function show(lang) {
+      var blocks = document.querySelectorAll("[data-policy-lang]");
+      var match = document.querySelector('[data-policy-lang="' + lang + '"]') ? lang : "en";
+      blocks.forEach(function (el) { el.classList.toggle("is-active", el.dataset.policyLang === match); });
+    }
+    show(I18N.getLang());
+    I18N.onChange(show);
+  })();
+</script>
+</body>
+</html>

@@ -23,6 +23,7 @@
   {% endif %}
   <div class="fine">
     <span data-i18n="footerFine">© 2026. Voice line dikirim oleh komunitas.</span>
+    <a href="{{ url_for('pages.privacy') }}" data-i18n="footerPrivacy">Kebijakan Privasi</a>
     {% if compact %}<span><span data-i18n="footerSupportShort">Bantuan:</span> <a class="footer-mail" href="mailto:{{ support_email }}">{{ support_email }}</a></span>{% endif %}
   </div>
 </footer>

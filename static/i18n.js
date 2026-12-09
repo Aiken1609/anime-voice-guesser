@@ -241,6 +241,7 @@ const I18N = (function () {
       footerSupportTitle: "Support",
       footerSupportText: "Questions, a wrong voice line or name, or a takedown request from a rights holder: email this address.",
       footerSupportShort: "Support:",
+      footerPrivacy: "Privacy Policy",
 
       // Guesser page
       questionLabel: "Question",
@@ -530,6 +531,7 @@ const I18N = (function () {
     footerSupportTitle: "サポート",
     footerSupportText: "ご質問、ボイスや名前の誤りのご報告、権利者による削除のご依頼は、こちらのアドレスまでメールでどうぞ。",
     footerSupportShort: "サポート：",
+    footerPrivacy: "プライバシーポリシー",
 
     // Guesser page
     questionLabel: "問題",
@@ -832,6 +834,7 @@ const I18N = (function () {
       footerSupportTitle: "Bantuan",
       footerSupportText: "Pertanyaan, laporan voice line atau nama yang salah, dan permintaan penghapusan konten oleh pemilik hak: kirim email ke alamat ini.",
       footerSupportShort: "Bantuan:",
+      footerPrivacy: "Kebijakan Privasi",
 
       // Guesser page
       questionLabel: "Soal",

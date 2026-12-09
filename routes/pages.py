@@ -42,3 +42,8 @@ def guesser():
         original=ORIGINAL,
         all_languages=LANGUAGES,
     )
+
+
+@pages_bp.get("/privasi")
+def privacy():
+    return render_template("privacy.html")

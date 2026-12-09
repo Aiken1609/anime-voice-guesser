@@ -5,6 +5,7 @@ Routes
 ------
 GET  /                  -> landing page (index.html)          [routes/pages.py]
 GET  /guesser           -> game page, ?type=&mode=             [routes/pages.py]
+GET  /privasi           -> privacy policy                      [routes/pages.py]
 GET  /contribute        -> public voice line submission form   [routes/contribute.py]
 POST /contribute        -> submit a voice line (status pending, signed in)
 GET  /auth/google       -> sign in with Google (Supabase Auth)  [routes/auth.py]
