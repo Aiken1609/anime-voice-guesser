@@ -1253,3 +1253,16 @@ button.chip:focus-visible{outline:2px solid var(--color-focus);outline-offset:2p
 .policy [data-policy-lang]:not(.is-active){display:none;}
 footer .fine > a{color:inherit;text-decoration:underline;text-underline-offset:2px;}
 footer .fine > a:hover{color:var(--color-ink);}
+
+/* Scrollbar tipis untuk menu dropdown, menyatu dengan tema terang dan gelap */
+.select-menu,.suggestions{
+  scrollbar-width:thin;
+  scrollbar-color:color-mix(in oklch, var(--color-muted) 45%, transparent) transparent;
+}
+.select-menu::-webkit-scrollbar,.suggestions::-webkit-scrollbar{width:10px;}
+.select-menu::-webkit-scrollbar-track,.suggestions::-webkit-scrollbar-track{background:transparent;margin:var(--space-2xs) 0;}
+.select-menu::-webkit-scrollbar-thumb,.suggestions::-webkit-scrollbar-thumb{
+  background:color-mix(in oklch, var(--color-muted) 45%, transparent);
+  border:3px solid transparent;border-radius:var(--radius-pill);background-clip:padding-box;
+}
+.select-menu::-webkit-scrollbar-thumb:hover,.suggestions::-webkit-scrollbar-thumb:hover{background-color:var(--color-muted);}
