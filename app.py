@@ -28,6 +28,8 @@ from services.media import AUDIO_MAX_BYTES, VIDEO_MAX_BYTES
 
 def create_app():
     app = Flask(__name__)
+    if os.getenv("FLASK_ENV") == "production" and not os.getenv("SECRET_KEY"):
+        raise RuntimeError("SECRET_KEY is required in production")
     app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
     app.config.update(
         MAX_CONTENT_LENGTH=AUDIO_MAX_BYTES + VIDEO_MAX_BYTES + 1024 * 1024,
