@@ -31,7 +31,7 @@ _last_purge = 0.0
 
 _COLUMNS = (
     "id, status, scene_title, source_kind, source_season, source_episode, source_time_sec,"
-    "storage_path, audio_url, duration_sec, transcript, original_id, review_note, reviewed_at, created_at,"
+    "storage_path, audio_url, duration_sec, transcript, original_id, review_note, reject_final, reviewed_at, created_at,"
     "character_id, video_id, video:videos(id, url, status),"
     "character:characters(name, anime, anime_id, language, voice_actor:voice_actors(name, name_jp))"
 )
@@ -88,14 +88,17 @@ def list_mine(user_id):
     return shown
 
 
-def get_rejected(user_id, sample_id):
-    """One of the contributor's rejected voice lines still in the inbox, or None."""
+def get_rejected(user_id, sample_id, resendable=True):
+    """One of the contributor's rejected voice lines still in the inbox, or None.
+    With `resendable` (the default), lines rejected for good are left out."""
     sample_id = (sample_id or "").strip().lower()
     if not user_id or not UUID_RE.match(sample_id):
         return None
-    rows = (db.get_client().table("audio_samples").select(_COLUMNS)
-            .eq("id", sample_id).eq("contributor_id", user_id).eq("status", REJECTED)
-            .execute().data)
+    query = (db.get_client().table("audio_samples").select(_COLUMNS)
+             .eq("id", sample_id).eq("contributor_id", user_id).eq("status", REJECTED))
+    if resendable:
+        query = query.eq("reject_final", False)
+    rows = query.execute().data
     if not rows or _expired(rows[0], datetime.now(timezone.utc)):
         return None
     row = rows[0]
@@ -196,7 +199,7 @@ def drop_unused_pending(client, character_id):
 
 def discard(user_id, sample_id):
     """The contributor deletes (or resent) one of their rejected lines."""
-    row = get_rejected(user_id, sample_id)
+    row = get_rejected(user_id, sample_id, resendable=False)
     return bool(row) and purge(row["id"])
 
 

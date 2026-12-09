@@ -113,6 +113,7 @@ def resave(data, user, row):
             update.update(storage_path=audio_path, audio_url=None, duration_sec=seconds)
         saved = (client.table("audio_samples").update(update)
                  .eq("id", row["id"]).eq("contributor_id", user["id"]).eq("status", REJECTED)
+                 .eq("reject_final", False)
                  .execute().data)
         if not saved:   # deleted, expired or already resent in the meantime
             raise SubmissionError(["errResubmitGone"])

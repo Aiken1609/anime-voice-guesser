@@ -64,7 +64,7 @@ def list_samples(status=PENDING, limit=50, query="", unpaired=False):
         db.get_client().table("audio_samples")
         .select(
             "id, original_id, storage_path, audio_url, duration_sec, video_start_sec, video_end_sec,"
-            "transcript, status, submitted_by, contributor_email, review_note, reviewed_at, created_at,"
+            "transcript, status, submitted_by, contributor_email, review_note, reject_final, reviewed_at, created_at,"
             "scene_title, source_kind, source_season, source_episode, source_time_sec,"
             "video:videos(id, url, status),"
             "original:original_id(id, storage_path, audio_url, transcript, scene_title,"
@@ -214,15 +214,17 @@ def set_original(sample_id, original_id=None):
     db.get_client().table("audio_samples").update({"original_id": original_id or None})         .eq("id", sample_id).execute()
 
 
-def reject(sample_id, note=""):
+def reject(sample_id, note="", final=False):
     """Reject a voice line. The reason is required: the contributor reads it in
     their inbox. The line (and its files) is removed after
-    inbox.RETENTION_DAYS, or when the contributor resends or deletes it."""
+    inbox.RETENTION_DAYS, or when the contributor resends or deletes it.
+    `final`: the contributor may not send it again, so resending cannot keep
+    restarting the removal clock."""
     note = (note or "").strip()
     if not note:
         raise ValueError("Isi alasan penolakan dulu: kontributor membacanya di halaman Kiriman saya.")
     _get(sample_id)
     db.get_client().table("audio_samples").update({
         "status": REJECTED, "reviewed_by": REVIEWER, "reviewed_at": _now(),
-        "review_note": note,
+        "review_note": note, "reject_final": bool(final),
     }).eq("id", sample_id).execute()

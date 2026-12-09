@@ -40,7 +40,9 @@
 {% with messages = get_flashed_messages(category_filter=['message']) %}
   {% for m in messages %}
   <div class="feedback-banner {{ 'correct' if m == 'approved' else 'wrong' }} admin-flash">
-    {{ 'Voice line disetujui, sekarang muncul di game.' if m == 'approved' else 'Voice line ditolak. Kontributor melihat alasannya di halaman Kiriman saya, dan kiriman ini dihapus otomatis setelah %d hari.'|format(retention_days) }}
+    {% if m == 'approved' %}Voice line disetujui, sekarang muncul di game.
+    {% elif m == 'rejected-final' %}Voice line ditolak permanen. Kontributor melihat alasannya tapi tidak bisa mengirim ulang, dan kiriman ini dihapus otomatis setelah {{ retention_days }} hari.
+    {% else %}Voice line ditolak. Kontributor bisa memperbaiki dan mengirim ulang dari halaman Kiriman saya; kalau tidak, kiriman ini dihapus otomatis setelah {{ retention_days }} hari.{% endif %}
   </div>
   {% endfor %}
 {% endwith %}
@@ -64,6 +66,7 @@
         <span class="review-tag">{{ 'Dub ' ~ char.language if is_dub else 'Jepang' }}</span>
         {% if is_dub and not s.original_id %}<span class="review-tag review-tag-warn">belum dipasangkan</span>{% endif %}
         {% if va.status == 'pending' or char.status == 'pending' %}<span class="badge-new">baru</span>{% endif %}
+        {% if s.status == 'rejected' and s.reject_final %}<span class="review-tag review-tag-warn">permanen</span>{% endif %}
         {% if s.status == 'rejected' and days_left(s) %}<span class="review-tag">dihapus {{ days_left(s) }} hari lagi</span>{% endif %}
       </span>
       <time class="review-row-date mono" datetime="{{ s.created_at }}">{{ s.created_at[:16]|replace('T', ' ') }}</time>
@@ -177,7 +180,7 @@
             <div class="reason-chips" role="group" aria-label="Alasan cepat">
               {% for r in reject_reasons %}<button type="button" class="chip" data-reason="{{ r }}">{{ r }}</button>{% endfor %}
             </div>
-            <p class="field-hint" id="note-hint-{{ s.id }}">Kontributor membaca alasan ini di halaman Kiriman saya, lalu bisa memperbaiki dan mengirim ulang. Kiriman yang ditolak dihapus otomatis setelah {{ retention_days }} hari.</p>
+            <p class="field-hint" id="note-hint-{{ s.id }}">Kontributor membaca alasan ini di halaman Kiriman saya. <strong>Tolak, boleh perbaiki</strong>: kontributor bisa mengirim ulang. <strong>Tolak permanen</strong>: tidak bisa dikirim ulang, pakai kalau kiriman tidak layak atau terus dikirim ulang tanpa diperbaiki. Keduanya dihapus otomatis setelah {{ retention_days }} hari.</p>
           </div>
           {% endif %}
           <div class="review-actions">
@@ -186,7 +189,8 @@
             <button class="btn btn-primary btn-sm" type="submit">Setujui</button>
             {% endif %}
             {% if s.status != 'rejected' %}
-            <button class="btn btn-stop btn-sm" type="submit" formaction="{{ url_for('admin.reject', sample_id=s.id) }}" data-reject>Tolak</button>
+            <button class="btn btn-stop btn-sm" type="submit" formaction="{{ url_for('admin.reject', sample_id=s.id) }}" data-reject>Tolak, boleh perbaiki</button>
+            <button class="btn btn-stop btn-sm" type="submit" formaction="{{ url_for('admin.reject', sample_id=s.id) }}" name="final" value="1" data-reject>Tolak permanen</button>
             {% endif %}
           </div>
         </form>

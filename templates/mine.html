@@ -70,7 +70,11 @@
         </div>
         <p class="field-hint" data-i18n="inboxDaysLeft" data-i18n-vars='{"n": {{ r.days_left }}}'>Dihapus otomatis dalam {{ r.days_left }} hari.</p>
         <div class="inbox-actions">
+          {% if r.reject_final %}
+          <p class="field-hint" data-i18n="inboxFinal">Ditolak permanen: kiriman ini tidak bisa dikirim ulang.</p>
+          {% else %}
           <a class="btn btn-primary btn-sm" href="{{ url_for('contribute.form', resubmit=r.id) }}" data-i18n="inboxResubmit">Perbaiki dan kirim ulang</a>
+          {% endif %}
           <form method="post" action="{{ url_for('contribute.delete_mine', sample_id=r.id) }}"
                 data-confirm data-confirm-key="inboxDeleteConfirm" data-confirm-title-key="inboxDeleteTitle"
                 data-confirm-ok-key="inboxDelete" data-confirm-danger>

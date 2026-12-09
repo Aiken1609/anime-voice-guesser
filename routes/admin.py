@@ -134,13 +134,14 @@ def approve(sample_id):
 @admin_required
 def reject(sample_id):
     try:
-        review.reject(sample_id, (request.form.get("note") or "").strip()[:300])
+        review.reject(sample_id, (request.form.get("note") or "").strip()[:300],
+                      final=request.form.get("final") == "1")
     except LookupError:
         abort(404)
     except ValueError as err:
         flash(str(err), "pair-error")
         return redirect(_back_to(sample_id))
-    flash("rejected")
+    flash("rejected-final" if request.form.get("final") == "1" else "rejected")
     return redirect(url_for("admin.dashboard"))
 
 
